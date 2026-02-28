@@ -15,8 +15,9 @@ No accounts required on any source.
 import asyncio
 import json
 from dotenv import load_dotenv
-from browser_use import Agent, Browser, ChatBrowserUse
+from browser_use import Agent, ChatBrowserUse
 from schema import PlatformResults
+from auth.browser_factory import make_browser
 
 load_dotenv()
 
@@ -51,7 +52,7 @@ async def run_general_agent(
     if sources is None:
         sources = list(SOURCES.keys())
 
-    browser = Browser(headless=False)  # set headless=True for silent runs
+    browser = make_browser()  # loads auth_state.json if present
     llm = ChatBrowserUse()             # uses BROWSER_USE_API_KEY from .env
 
     source_instructions = _build_source_instructions(location, cuisine, max_results, sources)
