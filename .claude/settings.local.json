@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:docs.cloud.browser-use.com)",
+      "Bash(find \"/Users/akshithambekar/.superset/worktrees/seefood/akshith-ambekar/order-execution/node_modules/browser-use-sdk\" -type f -name \"*.ts\" -o -name \"*.tsx\" 2>/dev/null | head -10221)"
+    ]
+  }
+}
