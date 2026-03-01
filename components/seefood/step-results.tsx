@@ -61,7 +61,6 @@ export function StepResults({
   const [liveItems, setLiveItems] = useState<FoodItem[]>([])
   const [usedLiveData, setUsedLiveData] = useState(false)
   const [agentProgress, setAgentProgress] = useState<Record<string, number>>({})
-  const [showVideo, setShowVideo] = useState(false)
 
   useEffect(() => {
     const cuisine = selectedCategory || query || "popular"
@@ -71,7 +70,6 @@ export function StepResults({
     setAgentProgress({})
     setUsedLiveData(false)
     setLiveItems([])
-    setShowVideo(false)
 
     fetch("/api/search", {
       method: "POST",
@@ -114,7 +112,6 @@ export function StepResults({
                 setLiveItems(Array.isArray(event.items) ? event.items : [])
                 setUsedLiveData(!event.fallback)
                 setIsSearching(false)
-                if (!event.fallback) setShowVideo(true)
               } else if (event.type === "error") {
                 setIsSearching(false)
               }
@@ -248,32 +245,9 @@ export function StepResults({
     )
   }
 
-  // Results (YouTube overlay rendered on top — component tree stays mounted throughout)
+  // Results
   return (
     <>
-    {showVideo && (
-      <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-black px-4">
-        <p className="text-xs font-semibold uppercase tracking-widest text-white/50">
-          Results ready
-        </p>
-        <div className="w-full max-w-sm overflow-hidden rounded-2xl shadow-2xl">
-          <iframe
-            src="https://www.youtube.com/embed/ACmydtFDTGs?start=60&autoplay=1&rel=0"
-            className="aspect-video w-full"
-            allow="autoplay; encrypted-media; fullscreen"
-            allowFullScreen
-            title="Results are in!"
-          />
-        </div>
-        <Button
-          size="lg"
-          onClick={() => setShowVideo(false)}
-          className="rounded-xl px-8 text-sm font-semibold"
-        >
-          View Results →
-        </Button>
-      </div>
-    )}
     <div className="flex flex-col gap-4 px-1">
       <div className="flex flex-col gap-2 pt-4">
         <button
