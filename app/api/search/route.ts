@@ -36,26 +36,106 @@ interface SearchOutput {
 }
 
 const CUISINE_IMAGE_MAP: Record<string, string> = {
+  // Pizza
   pizza: "/images/food-pizza.jpg",
+  // Sushi / Japanese
   sushi: "/images/food-sushi.jpg",
   japanese: "/images/food-sushi.jpg",
+  // Burgers / American
   burger: "/images/food-burger.jpg",
   burgers: "/images/food-burger.jpg",
   american: "/images/food-burger.jpg",
+  // Thai
   thai: "/images/food-thai.jpg",
+  // Indian / Curry
   indian: "/images/food-curry.jpg",
   curry: "/images/food-curry.jpg",
+  // Mexican
   mexican: "/images/food-tacos.jpg",
   tacos: "/images/food-tacos.jpg",
+  burritos: "/images/food-tacos.jpg",
+  nachos: "/images/food-nachos.jpg",
+  // Ramen / Noodles
   ramen: "/images/food-ramen.jpg",
   noodles: "/images/food-ramen.jpg",
+  udon: "/images/food-ramen.jpg",
+  // Pasta / Italian
   pasta: "/images/food-pasta.jpg",
   italian: "/images/food-pasta.jpg",
+  // Poke / Hawaiian
   poke: "/images/food-poke.jpg",
   hawaiian: "/images/food-poke.jpg",
+  // Salad / Healthy
   salad: "/images/food-salad.jpg",
   healthy: "/images/food-salad.jpg",
   vegan: "/images/food-salad.jpg",
+  vegetarian: "/images/food-salad.jpg",
+  // Chinese
+  chinese: "/images/food-chinese.jpg",
+  "dim sum": "/images/food-dumplings.jpg",
+  dumpling: "/images/food-dumplings.jpg",
+  dumplings: "/images/food-dumplings.jpg",
+  gyoza: "/images/food-gyoza.jpg",
+  "fried rice": "/images/food-fried-rice.jpg",
+  // BBQ / Grill
+  bbq: "/images/food-bbq.jpg",
+  barbecue: "/images/food-bbq.jpg",
+  grilled: "/images/food-bbq.jpg",
+  ribs: "/images/food-bbq.jpg",
+  // Sandwiches / Deli
+  sandwich: "/images/food-sandwich.jpg",
+  sandwiches: "/images/food-sandwich.jpg",
+  sub: "/images/food-sandwich.jpg",
+  deli: "/images/food-sandwich.jpg",
+  hoagie: "/images/food-sandwich.jpg",
+  // Seafood / Fish
+  seafood: "/images/food-seafood.jpg",
+  fish: "/images/food-seafood.jpg",
+  shrimp: "/images/food-seafood.jpg",
+  lobster: "/images/food-lobster.jpg",
+  // Steak / Steakhouse
+  steak: "/images/food-steak.jpg",
+  steakhouse: "/images/food-steak.jpg",
+  // Chicken
+  chicken: "/images/food-chicken.jpg",
+  "fried chicken": "/images/food-chicken.jpg",
+  // Breakfast / Brunch
+  breakfast: "/images/food-breakfast.jpg",
+  brunch: "/images/food-breakfast.jpg",
+  waffles: "/images/food-waffles.jpg",
+  pancakes: "/images/food-waffles.jpg",
+  // Wings
+  wings: "/images/food-wings.jpg",
+  "chicken wings": "/images/food-wings.jpg",
+  // Mediterranean / Middle Eastern
+  mediterranean: "/images/food-mediterranean.jpg",
+  greek: "/images/food-mediterranean.jpg",
+  falafel: "/images/food-falafel.jpg",
+  hummus: "/images/food-falafel.jpg",
+  shawarma: "/images/food-shawarma.jpg",
+  kebab: "/images/food-shawarma.jpg",
+  // Korean
+  korean: "/images/food-korean.jpg",
+  kbbq: "/images/food-korean.jpg",
+  bibimbap: "/images/food-korean.jpg",
+  // Vietnamese / Pho
+  vietnamese: "/images/food-pho.jpg",
+  pho: "/images/food-pho.jpg",
+  // Soup
+  soup: "/images/food-soup.jpg",
+  broth: "/images/food-soup.jpg",
+  chowder: "/images/food-soup.jpg",
+  // Dessert / Sweets
+  dessert: "/images/food-dessert.jpg",
+  cake: "/images/food-cheesecake.jpg",
+  cheesecake: "/images/food-cheesecake.jpg",
+  "ice cream": "/images/food-dessert.jpg",
+  // Drinks
+  boba: "/images/food-boba.jpg",
+  "bubble tea": "/images/food-boba.jpg",
+  // Hot dog
+  hotdog: "/images/food-hotdog.jpg",
+  "hot dog": "/images/food-hotdog.jpg",
 }
 
 function pickImage(cuisine: string | null, dishName: string): string {
@@ -82,7 +162,12 @@ function buildCostTiers(basePrice: number, dishName: string): CostTier[] {
 
 function mapCategory(cuisine: string | null, searched: string): string {
   const term = (cuisine ?? searched).toLowerCase()
-  for (const cat of ["pizza", "sushi", "burgers", "thai", "indian", "mexican", "ramen", "pasta", "poke", "healthy"]) {
+  for (const cat of [
+    "pizza", "sushi", "burgers", "thai", "indian", "mexican", "ramen", "pasta", "poke", "healthy",
+    "chinese", "bbq", "sandwich", "seafood", "steak", "chicken", "breakfast", "wings",
+    "mediterranean", "korean", "vietnamese", "pho", "soup", "dessert", "boba",
+    "falafel", "shawarma", "gyoza", "dumplings", "hotdog", "nachos", "waffles",
+  ]) {
     if (term.includes(cat)) return cat
   }
   return searched.toLowerCase()
