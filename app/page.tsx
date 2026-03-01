@@ -1,6 +1,13 @@
 "use client"
 
 import { useState, useCallback } from "react"
+import {
+  SignInButton,
+  SignUpButton,
+  SignedIn,
+  SignedOut,
+  UserButton,
+} from "@clerk/nextjs"
 import { StepLanding } from "@/components/seefood/step-landing"
 import { StepIndicator } from "@/components/seefood/step-indicator"
 import { StepWelcome } from "@/components/seefood/step-welcome"
@@ -71,6 +78,23 @@ export default function Home() {
   if (!started) {
     return (
       <main className="min-h-dvh bg-background">
+        <div className="absolute top-0 right-0 p-4 flex items-center gap-3 z-10">
+          <SignedOut>
+            <SignInButton>
+              <button className="text-sm font-medium text-foreground/70 hover:text-foreground transition-colors">
+                Sign in
+              </button>
+            </SignInButton>
+            <SignUpButton>
+              <button className="text-sm font-medium bg-foreground text-background rounded-full px-4 py-2 hover:opacity-90 transition-opacity">
+                Sign up
+              </button>
+            </SignUpButton>
+          </SignedOut>
+          <SignedIn>
+            <UserButton />
+          </SignedIn>
+        </div>
         <StepLanding onStart={() => setStarted(true)} />
       </main>
     )
@@ -155,11 +179,23 @@ export default function Home() {
           >
             SeeFood
           </button>
-          {step < 5 && (
-            <span className="text-xs text-muted-foreground">
-              AI-powered ordering
-            </span>
-          )}
+          <div className="flex items-center gap-3">
+            {step < 5 && (
+              <span className="text-xs text-muted-foreground">
+                AI-powered ordering
+              </span>
+            )}
+            <SignedIn>
+              <UserButton />
+            </SignedIn>
+            <SignedOut>
+              <SignInButton>
+                <button className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors">
+                  Sign in
+                </button>
+              </SignInButton>
+            </SignedOut>
+          </div>
         </header>
 
         {step < 5 && !showConfirmation && (
