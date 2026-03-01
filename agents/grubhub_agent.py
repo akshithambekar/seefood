@@ -59,22 +59,28 @@ async def run_grubhub_agent(
     Go to https://www.grubhub.com and search for {cuisine} restaurants near {location}.
     No login is required — browse as a guest.
 
+    IMPORTANT: Do NOT click into individual restaurant pages. Grubhub returns
+    server errors on restaurant detail pages for automated browsers. Collect
+    everything from the restaurant listing/search results page only.
+
     Steps:
     1. Enter the location "{location}" in the address/delivery field.
-    2. Browse the restaurant listings that appear.
-    3. For each of the first {max_results} restaurants:
+    2. Browse the restaurant listings that appear on the search results page.
+    3. For each of the first {max_results} restaurants visible in the listing:
        - Restaurant name
        - Star rating (number out of 5)
        - Number of reviews (integer)
        - Estimated delivery time in minutes (integer)
-       - Minimum order amount (e.g. "$10.00") if shown
        - Delivery fee (e.g. "$2.49" or "Free")
        - Price range ("$", "$$", "$$$")
        - Cuisine category
-       - Promotional tags (e.g. "Perks", "$0 delivery", "Popular")
-       - Click into the restaurant, find the top 3 featured or popular items,
-         collect name, price (e.g. "$11.99"), and short description if shown.
-         Then go back to results.
+       - Promotional tags visible on the card (e.g. "Perks", "$0 delivery", "Popular")
+       - Any menu items previewed in the card on the listing page (name + price).
+         If no items are shown in the card, set top_items to an empty list — do
+         NOT navigate to the restaurant page to find them.
+
+    If you receive a 500 or any server error at any point, stop retrying that
+    page immediately and move on to collect the next restaurant from the listing.
 
     Return the results as structured JSON matching this exact schema:
     {{
@@ -109,6 +115,7 @@ async def run_grubhub_agent(
         flash_mode=True,
         extend_system_message=SPEED_PROMPT,
         output_model_schema=PlatformResults,
+        max_failures=3,
     )
 
     history = await agent.run()

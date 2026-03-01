@@ -224,20 +224,28 @@ async def process_job(client: httpx.AsyncClient, job: dict) -> None:
     log_job(f"EXECUTE browser-use agent starting…")
 
     # ── Log streaming setup ─────────────────────────────────────────────────
-    # Capture browser_use INFO logs and forward them to the frontend every 2s.
+    # Two complementary sources:
+    #  1. browser_use Python logger (INFO+) — session lifecycle, errors, retries
+    #  2. Agent step callbacks — fired after every agent action; gives rich
+    #     "what the agent just did" messages even in bu-1-0 cloud mode.
     _log_buf: list[str] = []
+
+    def _push(msg: str) -> None:
+        cleaned = _ANSI_RE.sub("", msg).strip()
+        if len(cleaned) >= 4:
+            _log_buf.append(cleaned)
 
     class _StreamHandler(logging.Handler):
         def emit(self, record: logging.LogRecord) -> None:
             try:
-                msg = _ANSI_RE.sub("", record.getMessage()).strip()
-                if len(msg) >= 4:
-                    _log_buf.append(msg)
+                _push(record.getMessage())
             except Exception:
                 pass
 
     _handler = _StreamHandler(level=logging.INFO)
     _bu_logger = logging.getLogger("browser_use")
+    _prev_level = _bu_logger.level
+    _bu_logger.setLevel(logging.INFO)   # ensure INFO records aren't filtered
     _bu_logger.addHandler(_handler)
 
     async def _flush_logs() -> None:
@@ -259,6 +267,30 @@ async def process_job(client: httpx.AsyncClient, job: dict) -> None:
     flush_task = asyncio.create_task(_flush_logs())
     # ────────────────────────────────────────────────────────────────────────
 
+    # Step callback: fired by browser_use after every completed action.
+    # Works in both local and bu-1-0 cloud mode.
+    def _on_step(step_info=None) -> None:
+        try:
+            if step_info is None:
+                return
+            # AgentStepInfo / AgentOutput — pull out a human-readable summary
+            action = getattr(step_info, "model_output", None) or getattr(step_info, "action", None)
+            thought = None
+            act_str = None
+            if action:
+                thought = getattr(action, "current_state", None)
+                if thought:
+                    thought = getattr(thought, "thought", None) or getattr(thought, "next_goal", None)
+                acts = getattr(action, "action", None)
+                if acts and isinstance(acts, list) and acts:
+                    act_str = str(acts[0])
+            if thought:
+                _push(f"🤔 {thought}")
+            if act_str:
+                _push(f"▶ {act_str}")
+        except Exception:
+            pass
+
     try:
         profile = make_browser_profile()
         llm     = make_llm()
@@ -270,6 +302,13 @@ async def process_job(client: httpx.AsyncClient, job: dict) -> None:
             browser_profile=profile,
             output_model_schema=AgentOrderResult,
         )
+
+        # Register step callback if the Agent supports it
+        try:
+            agent.register_new_step_callback(_on_step)
+        except AttributeError:
+            pass  # older browser_use version without callbacks
+
         history = await agent.run()
 
         raw = history.final_result()
@@ -284,6 +323,7 @@ async def process_job(client: httpx.AsyncClient, job: dict) -> None:
         # Stop background flusher and do a final log flush
         flush_task.cancel()
         _bu_logger.removeHandler(_handler)
+        _bu_logger.setLevel(_prev_level)  # restore original level
         if _log_buf:
             try:
                 await client.post(

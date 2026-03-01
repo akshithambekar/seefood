@@ -81,17 +81,29 @@ async def search(location: str, cuisine: str, platforms: list[str], max_results:
                 _current_agent.reset(token)
 
         tasks = [asyncio.create_task(_run(name)) for name in platforms]
-        results = await asyncio.gather(*tasks)
 
         per_platform: dict[str, dict] = {}
         errors_by_platform: dict[str, str] = {}
-        for name, platform_result, error in results:
+
+        # Yield each platform result as soon as it finishes — don't wait for all three.
+        for future in asyncio.as_completed(tasks):
+            name, platform_result, error = await future
             if error:
                 errors_by_platform[name] = error
                 print(f"[{name}] error: {error}", file=sys.stderr)
-                continue
-            per_platform[name] = platform_result.model_dump()
-            print(f"[{name}] {len(platform_result.restaurants)} restaurants", file=sys.stderr)
+                print(
+                    json.dumps({"type": "platform_error", "platform": name, "error": error}),
+                    file=sys.stderr, flush=True,
+                )
+            else:
+                data = platform_result.model_dump()
+                per_platform[name] = data
+                print(f"[{name}] {len(platform_result.restaurants)} restaurants", file=sys.stderr)
+                # Emit structured result immediately so the route can stream it
+                print(
+                    json.dumps({"type": "platform_result", "platform": name, "data": data}),
+                    file=sys.stderr, flush=True,
+                )
 
         output = {
             "location": location,

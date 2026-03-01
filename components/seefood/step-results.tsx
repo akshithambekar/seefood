@@ -117,12 +117,13 @@ export function StepResults({
             if (!line.startsWith("data: ")) continue
             try {
               const event = JSON.parse(line.slice(6)) as {
-                type: "progress" | "done" | "error" | "trace"
+                type: "progress" | "done" | "error" | "trace" | "partial" | "platform_error"
                 agent?: string
                 count?: number
                 items?: FoodItem[]
                 fallback?: boolean
                 message?: string
+                platform?: string
               }
               if (event.type === "trace" && event.agent && event.message) {
                 setTraceLines((prev) => [
@@ -134,11 +135,26 @@ export function StepResults({
                   ...prev,
                   [event.agent!]: event.count ?? 0,
                 }))
+              } else if (event.type === "partial" && Array.isArray(event.items)) {
+                // Platform finished — add its items immediately
+                finalItems = [...finalItems, ...event.items]
+                finalUsedLive = true
+                setLiveItems([...finalItems])
+                setUsedLiveData(true)
+                if (event.platform) {
+                  setAgentProgress((prev) => ({
+                    ...prev,
+                    [event.platform!]: event.items!.length,
+                  }))
+                }
               } else if (event.type === "done") {
-                finalItems = Array.isArray(event.items) ? event.items : []
-                finalUsedLive = !event.fallback
-                setLiveItems(finalItems)
-                setUsedLiveData(finalUsedLive)
+                // All platforms finished — merge any remaining items from the full result
+                const extra = Array.isArray(event.items) ? event.items : []
+                if (extra.length > 0) {
+                  finalItems = [...finalItems, ...extra]
+                  setLiveItems([...finalItems])
+                }
+                finalUsedLive = finalUsedLive || !event.fallback
                 setIsSearching(false)
                 onCacheResults?.({ items: finalItems, usedLiveData: finalUsedLive })
               } else if (event.type === "error") {
@@ -209,8 +225,8 @@ export function StepResults({
   const completedCount = Object.keys(agentProgress).length
   const totalPlatforms = PLATFORMS.length
 
-  // Agent progress loading screen
-  if (isSearching) {
+  // Agent progress loading screen — only shown while no items have arrived yet
+  if (isSearching && liveItems.length === 0) {
     return (
       <div className="flex flex-col items-center gap-6 px-1 py-16">
         <div className="flex flex-col items-center gap-2 text-center">
@@ -296,10 +312,21 @@ export function StepResults({
     )
   }
 
+  const pendingPlatforms = PLATFORMS.filter((p) => !(p in agentProgress))
+
   // Results
   return (
     <>
     <div className="flex flex-col gap-4 px-1">
+      {/* Inline loading banner while remaining platforms are still running */}
+      {isSearching && pendingPlatforms.length > 0 && (
+        <div className="flex items-center gap-2 rounded-lg border border-border bg-secondary/50 px-3 py-2 text-xs text-muted-foreground">
+          <Spinner className="size-3 shrink-0" />
+          <span>
+            Still searching {pendingPlatforms.map((p) => PLATFORM_LABELS[p]).join(", ")}…
+          </span>
+        </div>
+      )}
       <div className="flex flex-col gap-2 pt-4">
         <Button
           variant="ghost"

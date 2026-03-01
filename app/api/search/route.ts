@@ -99,9 +99,9 @@ function buildReasoning(restaurant: Restaurant, platform: string): string {
   return parts.join(". ").replace(/\.\./g, ".")
 }
 
-function transformToFoodItems(data: SearchOutput): FoodItem[] {
+function transformToFoodItems(data: SearchOutput, startId = 1): FoodItem[] {
   const items: FoodItem[] = []
-  let idCounter = 1
+  let idCounter = startId
 
   for (const [platform, platformResult] of Object.entries(data.results_by_platform)) {
     for (const restaurant of platformResult.restaurants) {
@@ -217,6 +217,8 @@ export async function POST(request: Request) {
 
         let stdout = ""
         let stderrBuf = ""
+        // Track how many food items have been sent so far for unique ID generation
+        let sentItemCount = 1
 
         proc.stdout.on("data", (chunk: Buffer) => {
           stdout += chunk.toString()
@@ -227,11 +229,38 @@ export async function POST(request: Request) {
           const lines = stderrBuf.split("\n")
           stderrBuf = lines.pop() ?? ""
           for (const line of lines) {
-            // Try structured JSON trace event first
             try {
-              const parsed = JSON.parse(line) as { type: string; agent: string; message: string }
+              const parsed = JSON.parse(line) as {
+                type: string
+                agent?: string
+                message?: string
+                platform?: string
+                data?: PlatformResult
+                error?: string
+              }
+
               if (parsed.type === "trace" && parsed.agent && parsed.message) {
                 send({ type: "trace", agent: parsed.agent, message: parsed.message })
+                continue
+              }
+
+              // Platform finished — stream its items immediately
+              if (parsed.type === "platform_result" && parsed.platform && parsed.data) {
+                const partial = transformToFoodItems(
+                  {
+                    location: body.location,
+                    cuisine_searched: body.cuisine,
+                    results_by_platform: { [parsed.platform]: parsed.data },
+                  },
+                  sentItemCount,
+                )
+                sentItemCount += partial.length
+                send({ type: "partial", platform: parsed.platform, items: partial })
+                continue
+              }
+
+              if (parsed.type === "platform_error" && parsed.platform) {
+                send({ type: "platform_error", platform: parsed.platform, message: parsed.error ?? "Failed" })
                 continue
               }
             } catch { /* not JSON, fall through */ }
@@ -249,19 +278,15 @@ export async function POST(request: Request) {
           try {
             if (code === 0 && stdout.trim()) {
               const data = JSON.parse(stdout.trim()) as SearchOutput
-              const items = transformToFoodItems(data)
               const errors = data.errors_by_platform ?? {}
-              const hasErrors = Object.keys(errors).length > 0
-              if (items.length === 0 && hasErrors) {
-                const summary = Object.entries(errors)
-                  .map(([platform, message]) => `${platform}: ${message}`)
-                  .join(" | ")
-                send({ type: "error", message: `Search agents returned no parsed restaurants. ${summary}` })
-              } else {
-                send({ type: "done", items, fallback: false, errorsByPlatform: errors })
-              }
-            } else {
+              // Signal completion — frontend already has items from partial events
+              send({ type: "done", items: [], fallback: false, errorsByPlatform: errors })
+            } else if (sentItemCount === 1) {
+              // No partials were sent at all
               send({ type: "error", message: `Agent exited with code ${code}` })
+            } else {
+              // Some partials came through — treat as done
+              send({ type: "done", items: [], fallback: false, errorsByPlatform: {} })
             }
           } catch {
             send({ type: "error", message: "Failed to parse agent output" })
