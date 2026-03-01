@@ -30,7 +30,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body
         className={`${geist.variable} ${serif.variable}`}
-        style={{ fontFamily: 'var(--font-geist), system-ui, sans-serif' }}
+        style={{ fontFamily: 'var(--font-geist), system-ui, sans-serif', background: '#f9faf8', color: '#1a1a1a' }}
       >
         {children}
       </body>
