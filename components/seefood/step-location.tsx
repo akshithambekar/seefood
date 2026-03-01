@@ -1,9 +1,16 @@
 "use client"
 
-import { MapPin, Navigation, ArrowLeft } from "lucide-react"
+import { useState, useEffect, useRef, useCallback } from "react"
+import { MapPin, Navigation, ArrowLeft, Loader2 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { savedAddresses } from "@/lib/mock-data"
+
+interface Prediction {
+  description: string
+  placeId: string
+  mainText: string
+  secondaryText: string
+}
 
 interface StepLocationProps {
   location: string
@@ -18,6 +25,93 @@ export function StepLocation({
   onContinue,
   onBack,
 }: StepLocationProps) {
+  const [predictions, setPredictions] = useState<Prediction[]>([])
+  const [loading, setLoading] = useState(false)
+  const [geoLoading, setGeoLoading] = useState(false)
+  const [showDropdown, setShowDropdown] = useState(false)
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const containerRef = useRef<HTMLDivElement>(null)
+
+  const fetchPredictions = useCallback(async (input: string) => {
+    if (input.trim().length < 2) {
+      setPredictions([])
+      setShowDropdown(false)
+      return
+    }
+
+    setLoading(true)
+    try {
+      const res = await fetch(
+        `/api/places/autocomplete?input=${encodeURIComponent(input)}`
+      )
+      const data = await res.json()
+      setPredictions(data.predictions ?? [])
+      setShowDropdown((data.predictions ?? []).length > 0)
+    } catch {
+      setPredictions([])
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  const handleInputChange = (value: string) => {
+    onLocationChange(value)
+    if (debounceRef.current) clearTimeout(debounceRef.current)
+    debounceRef.current = setTimeout(() => fetchPredictions(value), 300)
+  }
+
+  const handleSelect = (prediction: Prediction) => {
+    onLocationChange(prediction.description)
+    setPredictions([])
+    setShowDropdown(false)
+  }
+
+  const handleCurrentLocation = async () => {
+    if (!navigator.geolocation) return
+
+    setGeoLoading(true)
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const res = await fetch(
+            `/api/places/reverse-geocode?lat=${pos.coords.latitude}&lng=${pos.coords.longitude}`
+          )
+          const data = await res.json()
+          if (data.address) {
+            onLocationChange(data.address)
+          }
+        } catch {
+          onLocationChange("Current Location")
+        } finally {
+          setGeoLoading(false)
+        }
+      },
+      () => {
+        onLocationChange("Current Location")
+        setGeoLoading(false)
+      }
+    )
+  }
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (
+        containerRef.current &&
+        !containerRef.current.contains(e.target as Node)
+      ) {
+        setShowDropdown(false)
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutside)
+    return () => document.removeEventListener("mousedown", handleClickOutside)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current)
+    }
+  }, [])
+
   return (
     <div className="flex flex-col gap-8 px-1">
       <div className="flex flex-col gap-2 pt-4">
@@ -34,61 +128,68 @@ export function StepLocation({
         </h1>
       </div>
 
-      <div className="relative">
-        <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+      <div ref={containerRef} className="relative">
+        <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground z-10" />
+        {loading && (
+          <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground animate-spin" />
+        )}
         <Input
           placeholder="Enter your address..."
           value={location}
-          onChange={(e) => onLocationChange(e.target.value)}
+          onChange={(e) => handleInputChange(e.target.value)}
+          onFocus={() => {
+            if (predictions.length > 0) setShowDropdown(true)
+          }}
           className="h-12 pl-10 text-base rounded-xl"
+          autoComplete="off"
         />
+
+        {showDropdown && predictions.length > 0 && (
+          <div className="absolute top-full left-0 right-0 z-50 mt-1 rounded-xl border border-border bg-background shadow-lg overflow-hidden">
+            {predictions.map((p) => (
+              <button
+                key={p.placeId}
+                onClick={() => handleSelect(p)}
+                className="flex items-center gap-3 w-full px-4 py-3 text-left transition-colors hover:bg-secondary"
+              >
+                <MapPin className="size-4 text-muted-foreground shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground truncate">
+                    {p.mainText}
+                  </p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {p.secondaryText}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <button
-        onClick={() => onLocationChange("Current Location")}
-        className="flex items-center gap-3 rounded-xl border border-border p-4 text-left transition-all hover:bg-secondary"
+        onClick={handleCurrentLocation}
+        disabled={geoLoading}
+        className="flex items-center gap-3 rounded-xl border border-border p-4 text-left transition-all hover:bg-secondary disabled:opacity-60"
       >
         <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
-          <Navigation className="size-4 text-foreground" />
+          {geoLoading ? (
+            <Loader2 className="size-4 text-foreground animate-spin" />
+          ) : (
+            <Navigation className="size-4 text-foreground" />
+          )}
         </div>
         <div>
           <p className="text-sm font-semibold text-foreground">
             Use current location
           </p>
           <p className="text-xs text-muted-foreground">
-            Allow location access to auto-detect
+            {geoLoading
+              ? "Detecting your location..."
+              : "Allow location access to auto-detect"}
           </p>
         </div>
       </button>
-
-      {savedAddresses.length > 0 && (
-        <div className="flex flex-col gap-3">
-          <p className="text-sm font-medium text-muted-foreground">
-            Saved addresses
-          </p>
-          <div className="flex flex-col gap-2">
-            {savedAddresses.map((addr) => (
-              <button
-                key={addr.label}
-                onClick={() => onLocationChange(addr.address)}
-                className="flex items-center gap-3 rounded-xl border border-border p-4 text-left transition-all hover:bg-secondary"
-              >
-                <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
-                  <MapPin className="size-4 text-foreground" />
-                </div>
-                <div>
-                  <p className="text-sm font-semibold text-foreground">
-                    {addr.label}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {addr.address}
-                  </p>
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
 
       <Button
         onClick={onContinue}
