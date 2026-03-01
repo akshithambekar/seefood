@@ -1,7 +1,7 @@
 "use client"
 
-import { useState, useEffect, useMemo } from "react"
-import { ArrowLeft, SlidersHorizontal, X, Check } from "lucide-react"
+import { useState, useEffect, useMemo, useRef } from "react"
+import { ArrowLeft, SlidersHorizontal, X, Check, RotateCcw } from "lucide-react"
 import { Spinner } from "@/components/ui/spinner"
 import { Slider } from "@/components/ui/slider"
 import { Button } from "@/components/ui/button"
@@ -25,6 +25,9 @@ interface StepResultsProps {
   preferences: Preferences
   onSelectItem: (item: FoodItem) => void
   onBack: () => void
+  cachedResults?: { items: FoodItem[]; usedLiveData: boolean } | null
+  onCacheResults?: (cache: { items: FoodItem[]; usedLiveData: boolean }) => void
+  onRetrySearch?: () => void
 }
 
 function computeScore(item: FoodItem, prefs: Preferences): number {
@@ -51,19 +54,28 @@ export function StepResults({
   preferences,
   onSelectItem,
   onBack,
+  cachedResults,
+  onCacheResults,
+  onRetrySearch,
 }: StepResultsProps) {
-  const [isSearching, setIsSearching] = useState(true)
+  // Snapshot cachedResults at mount so the effect dependency stays stable
+  const initialCache = useRef(cachedResults ?? null)
+
+  const [isSearching, setIsSearching] = useState(!initialCache.current)
   const [showFilters, setShowFilters] = useState(false)
   const [maxPrice, setMaxPrice] = useState(preferences.maxPrice)
   const [maxDelivery, setMaxDelivery] = useState(preferences.maxDelivery)
   const [minRating, setMinRating] = useState(preferences.minRating)
   const [filterCategory, setFilterCategory] = useState(selectedCategory)
-  const [liveItems, setLiveItems] = useState<FoodItem[]>([])
-  const [usedLiveData, setUsedLiveData] = useState(false)
+  const [liveItems, setLiveItems] = useState<FoodItem[]>(initialCache.current?.items ?? [])
+  const [usedLiveData, setUsedLiveData] = useState(initialCache.current?.usedLiveData ?? false)
   const [agentProgress, setAgentProgress] = useState<Record<string, number>>({})
   const [traceLines, setTraceLines] = useState<{ agent: string; message: string }[]>([])
 
   useEffect(() => {
+    // Skip fetch if we have cached results from a previous search
+    if (initialCache.current) return
+
     const cuisine = selectedCategory || query || "popular"
     const controller = new AbortController()
 
@@ -85,6 +97,8 @@ export function StepResults({
         const reader = res.body.getReader()
         const decoder = new TextDecoder()
         let buffer = ""
+        let finalItems: FoodItem[] = []
+        let finalUsedLive = false
 
         while (true) {
           const { done, value } = await reader.read()
@@ -116,9 +130,12 @@ export function StepResults({
                   [event.agent!]: event.count ?? 0,
                 }))
               } else if (event.type === "done") {
-                setLiveItems(Array.isArray(event.items) ? event.items : [])
-                setUsedLiveData(!event.fallback)
+                finalItems = Array.isArray(event.items) ? event.items : []
+                finalUsedLive = !event.fallback
+                setLiveItems(finalItems)
+                setUsedLiveData(finalUsedLive)
                 setIsSearching(false)
+                onCacheResults?.({ items: finalItems, usedLiveData: finalUsedLive })
               } else if (event.type === "error") {
                 setIsSearching(false)
               }
@@ -138,7 +155,7 @@ export function StepResults({
       })
 
     return () => controller.abort()
-  }, [location, selectedCategory, query])
+  }, [location, selectedCategory, query]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const sourceItems = usedLiveData ? liveItems : mockFoodItems
 
@@ -434,6 +451,20 @@ export function StepResults({
               }}
             >
               Reset filters
+            </Button>
+          </div>
+        )}
+
+        {onRetrySearch && (
+          <div className="flex justify-center pt-2 pb-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onRetrySearch}
+              className="gap-2 text-muted-foreground hover:text-foreground"
+            >
+              <RotateCcw className="size-3.5" />
+              Search again
             </Button>
           </div>
         )}

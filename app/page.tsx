@@ -98,6 +98,8 @@ export default function Home() {
   const [direction, setDirection] = useState<"forward" | "back">("forward")
   const [orderResult, setOrderResult] = useState<OrderResult | null>(null)
 
+  const [searchCache, setSearchCache] = useState<{ items: FoodItem[]; usedLiveData: boolean } | null>(null)
+
   const [memoryLoaded, setMemoryLoaded] = useState(false)
   const memoryFetched = useRef(false)
 
@@ -163,9 +165,19 @@ export default function Home() {
     [goForward]
   )
 
+  // ---- Retry search → clear cache and return to step 0 ----
+  const handleRetrySearch = useCallback(() => {
+    setSearchCache(null)
+    setQuery("")
+    setSelectedCategory("")
+    setDirection("back")
+    setStep(0)
+  }, [])
+
   // ---- Checkout complete → save order to memory ----
   const handleCheckoutComplete = useCallback(
     (result: OrderResult) => {
+      setSearchCache(null)
       setOrderResult(result)
       setShowConfirmation(true)
 
@@ -197,6 +209,7 @@ export default function Home() {
 
   // ---- Order Again → reset to home / landing ----
   const handleOrderAgain = useCallback(() => {
+    setSearchCache(null)
     setShowConfirmation(false)
     setOrderResult(null)
     setStep(0)
@@ -327,6 +340,9 @@ export default function Home() {
               preferences={preferences}
               onSelectItem={handleSelectItem}
               onBack={goBack}
+              cachedResults={searchCache}
+              onCacheResults={setSearchCache}
+              onRetrySearch={handleRetrySearch}
             />
           )
         case 2:
@@ -402,6 +418,9 @@ export default function Home() {
             preferences={preferences}
             onSelectItem={handleSelectItem}
             onBack={goBack}
+            cachedResults={searchCache}
+            onCacheResults={setSearchCache}
+            onRetrySearch={handleRetrySearch}
           />
         )
       case 4:

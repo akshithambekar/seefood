@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server"
-import { prisma } from "@/lib/db"
 import { requireUserId } from "@/lib/clerk-server"
+import { hasPlatformCredential } from "@/lib/platform-auth-db"
 
 // GET /api/auth/status?platform=doordash → { platform, loggedIn, workerConnected }
 export async function GET(request: Request) {
@@ -13,19 +13,11 @@ export async function GET(request: Request) {
 
   try {
     const userId = await requireUserId()
-    const worker = await prisma.workerToken.findUnique({ where: { clerkId: userId } })
-
-    const recentlySeen =
-      worker?.lastSeenAt != null &&
-      Date.now() - worker.lastSeenAt.getTime() < 5 * 60 * 1000
-
-    const loggedIn =
-      recentlySeen && (worker!.platformsAuth as string[]).includes(platform)
-
+    const loggedIn = await hasPlatformCredential(userId, platform)
     return NextResponse.json({
       platform,
-      loggedIn: !!loggedIn,
-      workerConnected: !!recentlySeen,
+      loggedIn,
+      workerConnected: true, // cloud worker is always available
     })
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error"
