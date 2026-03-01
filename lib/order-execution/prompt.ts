@@ -15,16 +15,19 @@ function formatItems(order: OrderPayload): string {
     .join(", ")
 }
 
-export function buildOrderPrompt(order: OrderPayload): string {
+export function buildOrderPrompt(order: OrderPayload, hasCredentials: boolean): string {
   const platform = order.platform.toLowerCase()
   const platformUrl = PLATFORM_URLS[platform] ?? `https://www.${platform}.com`
   const destination = order.restaurant_url ?? `${platformUrl} — search for "${order.restaurant_name}"`
   const itemList = formatItems(order)
+  const loginInstruction = hasCredentials
+    ? "Log in using the provided credentials (email: {{EMAIL}}, password: {{PASSWORD}})."
+    : "Proceed without logging in if credentials are not provided."
 
   // NOTE: Secret placeholder syntax ({{KEY}}) is resolved by the browser-use
   // backend when secrets are provided via the `secrets` option. If the backend
   // uses a different syntax (e.g. $KEY), update these references accordingly.
-  return `Go to ${platformUrl}. Log in using the provided credentials (email: {{EMAIL}}, password: {{PASSWORD}}).
+  return `Go to ${platformUrl}. ${loginInstruction}
 
 Navigate to the restaurant: ${destination}.
 

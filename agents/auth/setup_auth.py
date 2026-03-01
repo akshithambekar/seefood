@@ -86,30 +86,71 @@ async def setup_auth(profile_directory: str | None, platforms: list[str]):
 
     # --- attach to Chrome ---
     if profile_directory:
-        print(f"Using profile: {profile_directory}")
-        browser = Browser.from_system_chrome(profile_directory=profile_directory)
+        selected_profile = profile_directory
+    elif len(profiles) > 1:
+        selected_profile = profiles[1]
+    elif profiles:
+        selected_profile = profiles[0]
+    else:
+        selected_profile = None
+
+    if selected_profile:
+        print(f"Using profile: {selected_profile}")
+        browser = Browser.from_system_chrome(profile_directory=selected_profile)
     else:
         browser = Browser.from_system_chrome()
         print("Using default Chrome profile.")
 
-    await browser.start()
+    try:
+        await browser.start()
 
-    # --- visit each platform ---
-    for name in platforms:
-        url = PLATFORMS[name]
-        print(f"\n--- {name.upper()} ---")
-        print(f"Opening {url}")
-        await browser.navigate_to(url)
-        input(f"Press ENTER when you are logged into {name.upper()} and ready to continue... ")
+        # --- visit each platform ---
+        for name in platforms:
+            url = PLATFORMS[name]
+            print(f"\n--- {name.upper()} ---")
+            print(f"Opening {url}")
+            await browser.navigate_to(url)
+            input(f"Press ENTER when you are logged into {name.upper()} and ready to continue... ")
 
-    # --- export state ---
-    print(f"\nExporting auth state to: {AUTH_STATE_PATH}")
-    await browser.export_storage_state(str(AUTH_STATE_PATH))
-    await browser.stop()
+        # --- export state ---
+        print(f"\nExporting auth state to: {AUTH_STATE_PATH}")
+        await _export_storage_state_with_retry(browser)
 
-    print(f"\nDone. Auth state saved to:\n  {AUTH_STATE_PATH}")
-    print("All agents will now use this session automatically.")
-    print("Re-run this script whenever your sessions expire.\n")
+        print(f"\nDone. Auth state saved to:\n  {AUTH_STATE_PATH}")
+        print("All agents will now use this session automatically.")
+        print("Re-run this script whenever your sessions expire.\n")
+    finally:
+        try:
+            await browser.stop()
+        except Exception as e:
+            print(f"[warn] Browser shutdown raised an error: {e}")
+
+
+async def _export_storage_state_with_retry(browser: Browser, attempts: int = 2) -> None:
+    """
+    BrowserUse can occasionally lose the CDP session during export.
+    Retry once after a short restart to recover transient disconnects.
+    """
+    last_error: Exception | None = None
+
+    for attempt in range(1, attempts + 1):
+        try:
+            await browser.export_storage_state(str(AUTH_STATE_PATH))
+            return
+        except Exception as e:
+            last_error = e
+            print(f"[warn] Export attempt {attempt}/{attempts} failed: {e}")
+            if attempt < attempts:
+                await asyncio.sleep(1.0)
+                try:
+                    await browser.stop()
+                except Exception:
+                    pass
+                await asyncio.sleep(0.5)
+                await browser.start()
+
+    if last_error:
+        raise last_error
 
 
 if __name__ == "__main__":

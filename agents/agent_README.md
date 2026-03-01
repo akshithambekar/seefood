@@ -33,6 +33,7 @@ Each agent follows the same pattern:
 | `ubereats_agent.py` | Uber Eats | ubereats.com |
 | `google_restaurants_agent.py` | Google Search / Maps | google.com |
 | `yelp_agent.py` | Yelp | yelp.com |
+| `order_execution_agent.py` | Order execution (place an order) | doordash.com / ubereats.com / grubhub.com |
 | `run_all_agents.py` | Orchestrator — runs any or all of the above | — |
 
 ---
@@ -48,6 +49,7 @@ pip install -r agents/requirements.txt
 This installs:
 - `browser-use` — the AI browser automation framework (includes `ChatBrowserUse`)
 - `python-dotenv` — reads your `.env` file
+- `pydantic` (dependency of `browser-use`) — validates structured output schemas
 
 ### 2. Create your `.env` file
 
@@ -59,6 +61,21 @@ Then open `agents/.env` and paste your BrowserUse API key (get one at cloud.brow
 
 ```
 BROWSER_USE_API_KEY=bu-...
+```
+
+Optional for order execution:
+
+```
+FOOD_DELIVERY_EMAIL=you@example.com
+FOOD_DELIVERY_PASSWORD=your_password
+
+# Platform-specific credentials override shared ones:
+DOORDASH_EMAIL=you@example.com
+DOORDASH_PASSWORD=your_password
+UBEREATS_EMAIL=you@example.com
+UBEREATS_PASSWORD=your_password
+GRUBHUB_EMAIL=you@example.com
+GRUBHUB_PASSWORD=your_password
 ```
 
 The root `.gitignore` already covers `.env*` so this file will never be committed.
@@ -84,6 +101,45 @@ python agents/yelp_agent.py     --location "Portland, OR" --cuisine "vegan"
 | `--location` | `"New York, NY"` | City or address to search in |
 | `--cuisine` | `"pizza"` | Type of food to search for |
 | `--max-results` | `5` | Number of restaurants to collect |
+
+### Run order execution agent
+
+The order execution agent takes a full order payload and attempts to place the order.
+
+Run with explicit flags:
+
+```bash
+python agents/order_execution_agent.py \
+  --platform doordash \
+  --restaurant-name "Test Restaurant (fake)" \
+  --items-json '[{"name":"Margherita Pizza","quantity":1}]' \
+  --delivery-address "123 Test Street, San Francisco, CA 94105"
+```
+
+Run with a payload JSON string:
+
+```bash
+python agents/order_execution_agent.py --payload-json '{"platform":"doordash","restaurant_name":"Test Restaurant (fake)","items":[{"name":"Margherita Pizza","quantity":1}],"estimated_price":35,"estimated_delivery_time":30,"delivery_address":"123 Test Street, San Francisco, CA 94105"}'
+```
+
+Run with a payload file:
+
+```bash
+python agents/order_execution_agent.py --payload-file agents/order_payload.json
+```
+
+Order result schema:
+
+```json
+{
+  "status": "success | failed | pending",
+  "order_id": "string | null",
+  "confirmed_total": "number | null",
+  "estimated_delivery_minutes": "number | null",
+  "confirmation_message": "string | null",
+  "error": "string | null"
+}
+```
 
 ### Run all five at once
 

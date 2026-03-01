@@ -22,19 +22,14 @@ function getPlatformDomain(platform: string): string {
   return PLATFORM_DOMAINS[platform] ?? `${platform}.com`
 }
 
-function getPlatformCredentials(platform: string): Record<string, string> {
+function getPlatformCredentials(
+  platform: string
+): Record<string, string> | undefined {
   const upper = platform.toUpperCase()
   const email = process.env[`${upper}_EMAIL`] ?? process.env.FOOD_DELIVERY_EMAIL
   const password = process.env[`${upper}_PASSWORD`] ?? process.env.FOOD_DELIVERY_PASSWORD
 
-  if (!email || !password) {
-    throw new Error(
-      `Missing credentials for platform "${platform}". ` +
-        `Set ${upper}_EMAIL / ${upper}_PASSWORD or FOOD_DELIVERY_EMAIL / FOOD_DELIVERY_PASSWORD.`
-    )
-  }
-
-  return { EMAIL: email, PASSWORD: password }
+  return email && password ? { EMAIL: email, PASSWORD: password } : undefined
 }
 
 export async function executeOrder(order: OrderPayload): Promise<OrderResult> {
@@ -43,9 +38,9 @@ export async function executeOrder(order: OrderPayload): Promise<OrderResult> {
 
   const client = new BrowserUse() // reads BROWSER_USE_API_KEY from env
 
-  const result = await client.run(buildOrderPrompt(order), {
+  const result = await client.run(buildOrderPrompt(order, Boolean(credentials)), {
     schema: OrderResultSchema,
-    secrets: credentials,
+    ...(credentials ? { secrets: credentials } : {}),
     allowedDomains: [getPlatformDomain(platform)],
     thinking: true,
     timeout: 300_000, // 5 min
