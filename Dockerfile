@@ -14,8 +14,10 @@ RUN pip3 install --no-cache-dir -r agents/requirements.txt --break-system-packag
 # IS_WORKER=true skips all Node.js build steps (worker only needs Python)
 ARG IS_WORKER=false
 
-# Clerk publishable key must be inlined at Next.js build time
-ARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+# Clerk publishable key must be inlined at Next.js build time.
+# NEXT_PUBLIC_* keys are public by design; the default keeps builds working
+# even when Railway hasn't wired the var as a build-arg yet.
+ARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_cHJlY2lvdXMtc2hpbmVyLTk3LmNsZXJrLmFjY291bnRzLmRldiQ
 ENV NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 
 # Install Node deps (web service only)
