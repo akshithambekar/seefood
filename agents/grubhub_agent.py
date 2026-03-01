@@ -50,7 +50,7 @@ def _extract_results(history, platform: str) -> PlatformResults:
 async def run_grubhub_agent(
     location: str = "New York, NY",
     cuisine: str = "pizza",
-    max_results: int = 2,
+    max_results: int = 1,
 ) -> PlatformResults:
     browser_profile = make_browser_profile()
     llm = make_llm()

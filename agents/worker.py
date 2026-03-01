@@ -28,6 +28,7 @@ Setup (local)
 import asyncio
 import os
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
@@ -45,21 +46,63 @@ WORKER_TOKEN  = os.environ.get("WORKER_TOKEN", "")
 RAILWAY_URL   = os.environ.get("RAILWAY_URL", "").rstrip("/")
 POLL_INTERVAL = 5  # seconds between poll loops
 
+# ---------------------------------------------------------------------------
+# Logging helpers
+# ---------------------------------------------------------------------------
+
+def _now() -> str:
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+def log(level: str, msg: str) -> None:
+    """Emit a timestamped log line to stdout."""
+    print(f"[{_now()}] [{level}] {msg}", flush=True)
+
+def log_info(msg: str)    -> None: log("INFO ", msg)
+def log_ok(msg: str)      -> None: log("OK   ", msg)
+def log_warn(msg: str)    -> None: log("WARN ", msg)
+def log_error(msg: str)   -> None: log("ERROR", msg)
+def log_job(msg: str)     -> None: log("JOB  ", msg)
+def log_poll(msg: str)    -> None: log("POLL ", msg)
+
+# ---------------------------------------------------------------------------
+# Startup — determine mode
+# ---------------------------------------------------------------------------
+
 if WORKER_SECRET:
-    AUTH_HEADER = f"Bearer {WORKER_SECRET}"
-    print("[worker] Running in cloud mode (WORKER_SECRET)")
+    AUTH_HEADER  = f"Bearer {WORKER_SECRET}"
+    WORKER_MODE  = "CLOUD"
 elif WORKER_TOKEN:
-    AUTH_HEADER = f"Bearer {WORKER_TOKEN}"
-    print("[worker] Running in local mode (WORKER_TOKEN)")
+    AUTH_HEADER  = f"Bearer {WORKER_TOKEN}"
+    WORKER_MODE  = "LOCAL"
 else:
-    raise SystemExit("Neither WORKER_SECRET nor WORKER_TOKEN is set.")
+    print("=" * 60, flush=True)
+    print("  FATAL: Neither WORKER_SECRET nor WORKER_TOKEN is set.", flush=True)
+    print("  Set one of these in agents/.env before starting.", flush=True)
+    print("=" * 60, flush=True)
+    raise SystemExit(1)
 
 if not RAILWAY_URL:
-    raise SystemExit("RAILWAY_URL is not set.")
+    print("=" * 60, flush=True)
+    print("  FATAL: RAILWAY_URL is not set in agents/.env", flush=True)
+    print("=" * 60, flush=True)
+    raise SystemExit(1)
 
 HEADERS = {"Authorization": AUTH_HEADER}
 
 sys.path.insert(0, str(Path(__file__).parent))
+
+# Print startup banner
+print("", flush=True)
+print("=" * 60, flush=True)
+print(f"  SeeFood Worker  —  mode: {WORKER_MODE}", flush=True)
+print(f"  Backend : {RAILWAY_URL}", flush=True)
+if WORKER_MODE == "CLOUD":
+    print("  Auth    : WORKER_SECRET (cloud — processes any user's orders)", flush=True)
+else:
+    print("  Auth    : WORKER_TOKEN  (local  — processes your own orders only)", flush=True)
+print(f"  Poll    : every {POLL_INTERVAL}s", flush=True)
+print("=" * 60, flush=True)
+print("", flush=True)
 
 # ---------------------------------------------------------------------------
 # Health server (starts before any heavy imports so Railway health check passes)
@@ -77,7 +120,7 @@ async def health_server() -> None:
         writer.close()
 
     server = await asyncio.start_server(handle, "0.0.0.0", _HEALTH_PORT)
-    print(f"[worker] Health server listening on :{_HEALTH_PORT}", flush=True)
+    log_info(f"Health server listening on :{_HEALTH_PORT}")
     async with server:
         await server.serve_forever()
 
@@ -126,23 +169,35 @@ async def process_job(client: httpx.AsyncClient, job: dict) -> None:
     from browser_use import Agent
 
     job_id   = job["id"]
+    platform = job["platform"]
+    rest     = job["restaurantName"]
+    items    = job.get("items", [])
     card_raw = job["card"]
     creds    = job.get("platformCredentials")
 
-    print(f"[worker] Claiming job {job_id} — {job['platform']} / {job['restaurantName']}")
+    log_job(f"──────────────────────────────────────────────")
+    log_job(f"CLAIM  id={job_id}")
+    log_job(f"       platform={platform}  restaurant=\"{rest}\"")
+    log_job(f"       items={len(items)}  credentials={'yes' if creds else 'no'}  card=****{card_raw.get('last4','????')}")
 
-    await client.post(
+    # Mark as processing
+    start_resp = await client.post(
         f"{RAILWAY_URL}/api/worker/jobs/{job_id}/start",
         headers=HEADERS,
     )
+    if start_resp.status_code != 200:
+        log_warn(f"       /start returned HTTP {start_resp.status_code} — continuing anyway")
+    else:
+        log_job(f"       → status set to 'processing'")
 
-    items = [
+    # Build objects
+    order_items = [
         OrderItem(
             name=i["name"],
             quantity=i.get("quantity", 1),
             special_instructions=i.get("customizations"),
         )
-        for i in job.get("items", [])
+        for i in items
     ]
 
     plain_card = PlaintextCard(
@@ -156,11 +211,13 @@ async def process_job(client: httpx.AsyncClient, job: dict) -> None:
     )
 
     request_obj = OrderRequest(
-        platform=job["platform"],
-        restaurant_name=job["restaurantName"],
+        platform=platform,
+        restaurant_name=rest,
         delivery_address=job["deliveryAddress"],
-        items=items,
+        items=order_items,
     )
+
+    log_job(f"EXECUTE browser-use agent starting…")
 
     try:
         profile = make_browser_profile()
@@ -181,15 +238,32 @@ async def process_job(client: httpx.AsyncClient, job: dict) -> None:
         else:
             result = AgentOrderResult(success=False, error="Agent returned no result")
     except Exception as exc:
+        log_error(f"       Agent raised exception: {exc}")
         result = AgentOrderResult(success=False, error=str(exc))
 
+    # Post result
     payload = result.model_dump()
     resp = await client.post(
         f"{RAILWAY_URL}/api/worker/jobs/{job_id}/result",
         headers=HEADERS,
         json=payload,
     )
-    print(f"[worker] Job {job_id} done — success={result.success} (HTTP {resp.status_code})")
+
+    if result.success:
+        log_ok(
+            f"DONE   id={job_id}  ✓ success"
+            + (f"  order_id={result.order_id}" if result.order_id else "")
+            + (f"  total={result.total_charged}" if result.total_charged else "")
+            + (f"  eta={result.estimated_delivery_minutes}min" if result.estimated_delivery_minutes else "")
+            + f"  (HTTP {resp.status_code})"
+        )
+    else:
+        log_error(
+            f"DONE   id={job_id}  ✗ failed"
+            + (f"  error=\"{result.error}\"" if result.error else "")
+            + f"  (HTTP {resp.status_code})"
+        )
+    log_job(f"──────────────────────────────────────────────")
 
 
 # ---------------------------------------------------------------------------
@@ -197,10 +271,12 @@ async def process_job(client: httpx.AsyncClient, job: dict) -> None:
 # ---------------------------------------------------------------------------
 
 async def main() -> None:
-    print(f"[worker] Connected to {RAILWAY_URL}")
-
     asyncio.create_task(health_server())
     await asyncio.sleep(0)  # yield so health_server starts listening before poll loop
+
+    log_info(f"Poll loop started — {WORKER_MODE} mode — target: {RAILWAY_URL}")
+
+    _idle_dots = 0
 
     async with httpx.AsyncClient(timeout=30) as client:
         while True:
@@ -209,18 +285,42 @@ async def main() -> None:
                     f"{RAILWAY_URL}/api/worker/jobs",
                     headers=HEADERS,
                 )
+
                 if resp.status_code == 401:
-                    print("[worker] Invalid token — check WORKER_SECRET or WORKER_TOKEN")
+                    log_error(
+                        "UNAUTHORIZED — token rejected by server.\n"
+                        "  Cloud mode: check that WORKER_SECRET matches the server's env var.\n"
+                        "  Local mode: regenerate your WORKER_TOKEN in the SeeFood UI."
+                    )
                     break
+
+                if resp.status_code == 503:
+                    log_warn(
+                        "CLOUD AGENTS DISABLED (503) — server has NEXT_PUBLIC_CLOUD_AGENTS_ENABLED=false.\n"
+                        f"  This {WORKER_MODE} worker cannot claim jobs while cloud agents are off.\n"
+                        "  Switch to a local WORKER_TOKEN, or enable cloud agents on the server."
+                    )
+                    # Back off longer before retrying
+                    await asyncio.sleep(30)
+                    continue
+
+                if resp.status_code != 200:
+                    log_warn(f"Unexpected HTTP {resp.status_code} from /api/worker/jobs — retrying in {POLL_INTERVAL}s")
+                    await asyncio.sleep(POLL_INTERVAL)
+                    continue
 
                 jobs = resp.json()
                 if jobs:
+                    _idle_dots = 0
                     await process_job(client, jobs[0])
                 else:
-                    print("[worker] No pending jobs — polling…", end="\r")
+                    _idle_dots += 1
+                    # Print a live dot every 6 polls (~30s) so logs aren't flooded
+                    if _idle_dots % 6 == 1:
+                        log_poll(f"No pending jobs ({WORKER_MODE}) — waiting…")
 
             except httpx.RequestError as exc:
-                print(f"[worker] Network error: {exc} — retrying in {POLL_INTERVAL}s")
+                log_error(f"Network error: {exc} — retrying in {POLL_INTERVAL}s")
 
             await asyncio.sleep(POLL_INTERVAL)
 

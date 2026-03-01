@@ -4,9 +4,17 @@ import { verifyWorkerToken } from "@/lib/worker-auth"
 import { getDefaultCard } from "@/lib/card-vault-db"
 import { getPlatformCredential } from "@/lib/platform-auth-db"
 
+function ts() {
+  return new Date().toISOString()
+}
+
 function isSystemWorker(authHeader: string | null): boolean {
   const secret = process.env.WORKER_SECRET
   return !!secret && authHeader === `Bearer ${secret}`
+}
+
+function cloudAgentsEnabled(): boolean {
+  return process.env.NEXT_PUBLIC_CLOUD_AGENTS_ENABLED === "true"
 }
 
 export async function GET(request: Request) {
@@ -16,10 +24,32 @@ export async function GET(request: Request) {
   let workerTokenId: number | undefined
 
   if (isSystemWorker(authHeader)) {
-    // Cloud worker — processes any pending order
+    // ── Cloud worker path ────────────────────────────────────────────────────
+    if (!cloudAgentsEnabled()) {
+      console.log(
+        `[${ts()}] [worker/jobs] ⛔  CLOUD WORKER BLOCKED` +
+          ` — NEXT_PUBLIC_CLOUD_AGENTS_ENABLED is not 'true'.` +
+          ` Set it to enable cloud agents, or use a local WORKER_TOKEN instead.`
+      )
+      return NextResponse.json(
+        {
+          error: "Cloud agents are disabled",
+          hint: "Set NEXT_PUBLIC_CLOUD_AGENTS_ENABLED=true to allow cloud workers.",
+        },
+        { status: 503 }
+      )
+    }
+    console.log(
+      `[${ts()}] [worker/jobs] ☁️   CLOUD WORKER poll` +
+        ` — scanning ALL users for pending orders`
+    )
   } else {
+    // ── Local worker path ────────────────────────────────────────────────────
     const workerToken = await verifyWorkerToken(authHeader)
     if (!workerToken) {
+      console.log(
+        `[${ts()}] [worker/jobs] ❌  UNAUTHORIZED — bad or missing token`
+      )
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
     clerkId = workerToken.clerkId
@@ -28,6 +58,10 @@ export async function GET(request: Request) {
       where: { id: workerTokenId },
       data: { lastSeenAt: new Date() },
     })
+    console.log(
+      `[${ts()}] [worker/jobs] 💻  LOCAL WORKER poll` +
+        ` — user=${clerkId.slice(0, 12)}… (token #${workerTokenId})`
+    )
   }
 
   const order = await prisma.order.findFirst({
@@ -38,12 +72,31 @@ export async function GET(request: Request) {
     orderBy: { createdAt: "asc" },
   })
 
-  if (!order) return NextResponse.json([])
+  if (!order) {
+    console.log(
+      `[${ts()}] [worker/jobs] ⏳  No pending jobs` +
+        (clerkId ? ` for user=${clerkId.slice(0, 12)}…` : ` (any user)`)
+    )
+    return NextResponse.json([])
+  }
 
   const card = await getDefaultCard(order.clerkId)
-  if (!card) return NextResponse.json([])
+  if (!card) {
+    console.log(
+      `[${ts()}] [worker/jobs] ⚠️   Order ${order.id} has no saved card — skipping`
+    )
+    return NextResponse.json([])
+  }
 
   const creds = await getPlatformCredential(order.clerkId, order.platform)
+
+  console.log(
+    `[${ts()}] [worker/jobs] 📦  Dispatching order ${order.id}` +
+      ` — platform=${order.platform}` +
+      ` restaurant="${order.restaurantName}"` +
+      ` user=${order.clerkId.slice(0, 12)}…` +
+      ` credentials=${creds ? "✓" : "✗"}`
+  )
 
   return NextResponse.json([
     {

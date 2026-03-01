@@ -26,8 +26,11 @@ import { StepDetail } from "@/components/seefood/step-detail"
 import { StepPayment } from "@/components/seefood/step-payment"
 import { StepCheckout } from "@/components/seefood/step-checkout"
 import { StepConfirmation } from "@/components/seefood/step-confirmation"
+import { AgentMonitorModal } from "@/components/seefood/agent-monitor-modal"
 import type { FoodItem } from "@/lib/mock-data"
 import type { OrderResult } from "@/lib/order-execution/types"
+
+const CLOUD_AGENTS_ENABLED = process.env.NEXT_PUBLIC_CLOUD_AGENTS_ENABLED === "true"
 
 // ---------------------------------------------------------------------------
 // New user flow:      0 Welcome → 1 Location → 2 Preferences → 3 Results → 4 Detail → 5 Checkout
@@ -99,6 +102,7 @@ export default function Home() {
   const [orderResult, setOrderResult] = useState<OrderResult | null>(null)
 
   const [searchCache, setSearchCache] = useState<{ items: FoodItem[]; usedLiveData: boolean } | null>(null)
+  const [agentMonitorOpen, setAgentMonitorOpen] = useState(false)
 
   const [memoryLoaded, setMemoryLoaded] = useState(false)
   const memoryFetched = useRef(false)
@@ -172,6 +176,13 @@ export default function Home() {
     setDirection("back")
     setStep(0)
   }, [])
+
+  // ---- Auto-open agent monitor when entering checkout (cloud mode only) ----
+  // Checkout is step 3 for returning users, step 6 for new users
+  const isOnCheckout = isReturningUser ? step === 3 : step === 6
+  useEffect(() => {
+    if (CLOUD_AGENTS_ENABLED && isOnCheckout) setAgentMonitorOpen(true)
+  }, [isOnCheckout])
 
   // ---- Checkout complete → save order to memory ----
   const handleCheckoutComplete = useCallback(
@@ -479,6 +490,19 @@ export default function Home() {
                 AI-powered ordering
               </span>
             )}
+            {CLOUD_AGENTS_ENABLED && isSignedIn && !agentMonitorOpen && (
+              <button
+                onClick={() => setAgentMonitorOpen(true)}
+                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+                title="View active agents"
+              >
+                <span className="relative flex size-2">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full size-2 bg-green-500" />
+                </span>
+                Agents
+              </button>
+            )}
             <SignedIn>
               <UserButton />
             </SignedIn>
@@ -515,6 +539,16 @@ export default function Home() {
           tierPrice={selectedItem.costTiers[selectedTierIndex].price}
           orderResult={orderResult}
           onOrderAgain={handleOrderAgain}
+        />
+      )}
+
+      {CLOUD_AGENTS_ENABLED && isSignedIn && (
+        <AgentMonitorModal
+          open={agentMonitorOpen}
+          onClose={() => setAgentMonitorOpen(false)}
+          onActiveChange={(hasActive) => {
+            if (hasActive) setAgentMonitorOpen(true)
+          }}
         />
       )}
     </main>
