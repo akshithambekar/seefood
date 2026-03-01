@@ -1,18 +1,25 @@
 "use client"
 
-import { useState, useCallback } from "react"
+import { useState, useCallback, useEffect, useRef } from "react"
 import {
   SignInButton,
   SignUpButton,
   SignedIn,
   SignedOut,
   UserButton,
+  useUser,
 } from "@clerk/nextjs"
+import { Spinner } from "@/components/ui/spinner"
 import { StepLanding } from "@/components/seefood/step-landing"
 import { StepIndicator } from "@/components/seefood/step-indicator"
+import { StepHome } from "@/components/seefood/step-home"
 import { StepWelcome } from "@/components/seefood/step-welcome"
 import { StepLocation } from "@/components/seefood/step-location"
-import { StepPreferences, defaultPreferences } from "@/components/seefood/step-preferences"
+import {
+  StepPreferences,
+  defaultPreferences,
+  parsePreferencesFromProfile,
+} from "@/components/seefood/step-preferences"
 import type { Preferences } from "@/components/seefood/step-preferences"
 import { StepResults } from "@/components/seefood/step-results"
 import { StepDetail } from "@/components/seefood/step-detail"
@@ -22,21 +29,120 @@ import { StepConfirmation } from "@/components/seefood/step-confirmation"
 import type { FoodItem } from "@/lib/mock-data"
 import type { OrderResult } from "@/lib/order-execution/types"
 
-const TOTAL_STEPS = 6
+// ---------------------------------------------------------------------------
+// New user flow:      0 Welcome → 1 Location → 2 Preferences → 3 Results → 4 Detail → 5 Checkout
+// Returning user flow: 0 Home → 1 Results → 2 Detail → 3 Checkout
+// ---------------------------------------------------------------------------
+
+const ONBOARDING_STEPS = 5
+
+function saveMemory(
+  type: "preferences" | "order" | "location",
+  content: string,
+  customId?: string
+) {
+  fetch("/api/memory", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ type, content, customId }),
+  }).catch((err) => console.error("[memory] save failed:", err))
+}
+
+function buildPreferencesContent(prefs: Preferences): string {
+  const dietaryActive = Object.entries(prefs.dietary)
+    .filter(([, v]) => v)
+    .map(([k]) => k)
+  return [
+    `User set food delivery preferences:`,
+    `Maximum price: $${prefs.maxPrice}`,
+    `Maximum delivery time: ${prefs.maxDelivery} minutes`,
+    `Minimum rating: ${prefs.minRating} stars`,
+    `Price importance: ${prefs.weights.price}/100`,
+    `Delivery time importance: ${prefs.weights.delivery}/100`,
+    `Rating importance: ${prefs.weights.rating}/100`,
+    dietaryActive.length > 0
+      ? `Dietary preferences: ${dietaryActive.join(", ")}`
+      : `No dietary restrictions`,
+  ].join("\n")
+}
+
+function parseLocationFromProfile(facts: string[]): string | null {
+  for (const fact of facts) {
+    const m = fact.match(
+      /(?:deliver(?:y|s?\s+to)|address)[:\s]+(.+)/i
+    )
+    if (m) {
+      const loc = m[1].trim()
+      if (loc.length > 3) return loc
+    }
+  }
+  return null
+}
 
 export default function Home() {
+  const { isSignedIn, user } = useUser()
+
   const [started, setStarted] = useState(false)
   const [step, setStep] = useState(0)
+  const [isReturningUser, setIsReturningUser] = useState(false)
+
   const [query, setQuery] = useState("")
   const [selectedCategory, setSelectedCategory] = useState("")
   const [location, setLocation] = useState("")
   const [preferences, setPreferences] = useState<Preferences>(defaultPreferences)
+  const [savedPayment, setSavedPayment] = useState<string | null>(null)
+
   const [selectedItem, setSelectedItem] = useState<FoodItem | null>(null)
   const [selectedTierIndex, setSelectedTierIndex] = useState(0)
   const [showConfirmation, setShowConfirmation] = useState(false)
   const [direction, setDirection] = useState<"forward" | "back">("forward")
   const [orderResult, setOrderResult] = useState<OrderResult | null>(null)
 
+  const [memoryLoaded, setMemoryLoaded] = useState(false)
+  const memoryFetched = useRef(false)
+
+  // ---- Load memory profile on mount ----
+  useEffect(() => {
+    if (!isSignedIn) {
+      setMemoryLoaded(true)
+      return
+    }
+    if (memoryFetched.current) return
+    memoryFetched.current = true
+
+    fetch("/api/memory")
+      .then((res) => res.json())
+      .then(
+        (data: {
+          profile: { static: string[]; dynamic: string[] } | null
+        }) => {
+          if (!data.profile) return
+          const allFacts = [
+            ...(data.profile.static ?? []),
+            ...(data.profile.dynamic ?? []),
+          ]
+          if (allFacts.length === 0) return
+
+          setIsReturningUser(true)
+          setStarted(true)
+
+          const parsed = parsePreferencesFromProfile(allFacts)
+          if (parsed) setPreferences(parsed)
+
+          const loc = parseLocationFromProfile(allFacts)
+          if (loc) setLocation(loc)
+
+          const paymentFact = allFacts.find((f) =>
+            /payment|card|pay\s+with/i.test(f)
+          )
+          if (paymentFact) setSavedPayment(paymentFact)
+        }
+      )
+      .catch((err) => console.error("[memory] load failed:", err))
+      .finally(() => setMemoryLoaded(true))
+  }, [isSignedIn])
+
+  // ---- Navigation helpers ----
   const goForward = useCallback(() => {
     setDirection("forward")
     setStep((s) => s + 1)
@@ -47,6 +153,7 @@ export default function Home() {
     setStep((s) => s - 1)
   }, [])
 
+  // ---- Item selection ----
   const handleSelectItem = useCallback(
     (item: FoodItem) => {
       setSelectedItem(item)
@@ -56,52 +163,201 @@ export default function Home() {
     [goForward]
   )
 
-  const handleCheckoutComplete = useCallback((result: OrderResult) => {
-    setOrderResult(result)
-    setShowConfirmation(true)
-  }, [])
+  // ---- Checkout complete → save order to memory ----
+  const handleCheckoutComplete = useCallback(
+    (result: OrderResult) => {
+      setOrderResult(result)
+      setShowConfirmation(true)
+
+      if (isSignedIn && selectedItem) {
+        const tier = selectedItem.costTiers[selectedTierIndex]
+        const content = [
+          `User placed a food delivery order:`,
+          `Dish: ${selectedItem.dishName} (${tier.name} tier)`,
+          `Restaurant: ${selectedItem.restaurant}`,
+          `Platform: ${selectedItem.platform}`,
+          `Price paid: $${result.confirmed_total ?? tier.price}`,
+          `Delivery time: ${result.estimated_delivery_minutes ?? selectedItem.deliveryTime} minutes`,
+          `Delivery address: ${location}`,
+          `Category: ${selectedItem.category}`,
+          `Payment method: Saved card`,
+          result.order_id ? `Order ID: ${result.order_id}` : "",
+        ]
+          .filter(Boolean)
+          .join("\n")
+        saveMemory("order", content)
+
+        setIsReturningUser(true)
+      }
+    },
+    [isSignedIn, selectedItem, selectedTierIndex, location]
+  )
 
   const handleCheckoutError = useCallback((_error: string) => {}, [])
 
+  // ---- Order Again → reset to home / landing ----
   const handleOrderAgain = useCallback(() => {
     setShowConfirmation(false)
     setOrderResult(null)
-    setStarted(false)
     setStep(0)
     setQuery("")
     setSelectedCategory("")
-    setLocation("")
-    setPreferences(defaultPreferences)
     setSelectedItem(null)
     setSelectedTierIndex(0)
-  }, [])
+    if (!isReturningUser) {
+      setStarted(false)
+      setLocation("")
+      setPreferences(defaultPreferences)
+    }
+  }, [isReturningUser])
 
+  // ---- Save helpers called at step transitions ----
+  const saveLocationToMemory = useCallback(
+    (loc: string) => {
+      if (isSignedIn) {
+        saveMemory(
+          "location",
+          `User's delivery address: ${loc}`,
+          `location_${user?.id}`
+        )
+      }
+    },
+    [isSignedIn, user?.id]
+  )
+
+  const savePrefsToMemory = useCallback(
+    (prefs: Preferences) => {
+      if (isSignedIn) {
+        saveMemory("preferences", buildPreferencesContent(prefs), `prefs_${user?.id}`)
+      }
+    },
+    [isSignedIn, user?.id]
+  )
+
+  // ================================================================
+  // RENDER
+  // ================================================================
+
+  // --- Loading state while checking memory (signed-in users only) ---
+  if (!started && isSignedIn && !memoryLoaded) {
+    return (
+      <main className="min-h-dvh bg-background flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <h1 className="font-serif text-5xl tracking-tight text-foreground">
+            SeeFood
+          </h1>
+          <Spinner className="size-5 text-muted-foreground" />
+        </div>
+      </main>
+    )
+  }
+
+  // --- Landing page (new / unauthenticated users) ---
   if (!started) {
     return (
       <main className="min-h-dvh bg-background">
-        <div className="absolute top-0 right-0 p-4 flex items-center gap-3 z-10">
-          <SignedOut>
-            <SignInButton>
-              <button className="text-sm font-medium text-foreground/70 hover:text-foreground transition-colors">
-                Sign in
-              </button>
-            </SignInButton>
-            <SignUpButton>
-              <button className="text-sm font-medium bg-foreground text-background rounded-full px-4 py-2 hover:opacity-90 transition-opacity">
-                Sign up
-              </button>
-            </SignUpButton>
-          </SignedOut>
-          <SignedIn>
-            <UserButton />
-          </SignedIn>
-        </div>
+        <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-5 py-4">
+          <div className="flex items-center gap-2">
+            <img
+              src="/images/logo-hotdog.png"
+              alt="SeeFood"
+              className="size-8 object-contain"
+              draggable={false}
+            />
+            <span className="font-serif text-lg tracking-tight text-foreground">
+              SeeFood
+            </span>
+          </div>
+          <div className="flex items-center gap-3">
+            <SignedOut>
+              <SignInButton>
+                <button className="text-sm font-medium text-foreground/70 hover:text-foreground transition-colors">
+                  Sign in
+                </button>
+              </SignInButton>
+              <SignUpButton>
+                <button className="text-sm font-medium bg-foreground text-background rounded-full px-4 py-2 hover:opacity-90 transition-opacity">
+                  Sign up
+                </button>
+              </SignUpButton>
+            </SignedOut>
+            <SignedIn>
+              <UserButton />
+            </SignedIn>
+          </div>
+        </header>
         <StepLanding onStart={() => setStarted(true)} />
       </main>
     )
   }
 
+  // --- Determine which step component to show ---
+  const checkoutStep = isReturningUser ? 3 : 5
+
   const renderStep = () => {
+    if (isReturningUser) {
+      // Returning flow: 0 Home → 1 Results → 2 Detail → 3 Checkout
+      switch (step) {
+        case 0:
+          return (
+            <StepHome
+              userName={user?.firstName || ""}
+              query={query}
+              selectedCategory={selectedCategory}
+              location={location}
+              preferences={preferences}
+              savedPayment={savedPayment}
+              onQueryChange={setQuery}
+              onCategorySelect={setSelectedCategory}
+              onLocationChange={setLocation}
+              onPreferencesChange={setPreferences}
+              onContinue={() => {
+                saveLocationToMemory(location)
+                savePrefsToMemory(preferences)
+                goForward()
+              }}
+            />
+          )
+        case 1:
+          return (
+            <StepResults
+              query={query}
+              selectedCategory={selectedCategory}
+              location={location}
+              preferences={preferences}
+              onSelectItem={handleSelectItem}
+              onBack={goBack}
+            />
+          )
+        case 2:
+          if (!selectedItem) return null
+          return (
+            <StepDetail
+              item={selectedItem}
+              selectedTierIndex={selectedTierIndex}
+              onSelectTier={setSelectedTierIndex}
+              onOrder={goForward}
+              onBack={goBack}
+            />
+          )
+        case 3:
+          if (!selectedItem) return null
+          return (
+            <StepCheckout
+              item={selectedItem}
+              tierIndex={selectedTierIndex}
+              location={location}
+              onComplete={handleCheckoutComplete}
+              onError={handleCheckoutError}
+              onBack={goBack}
+            />
+          )
+        default:
+          return null
+      }
+    }
+
+    // New-user flow: 0 Welcome → 1 Location → 2 Preferences → 3 Results → 4 Detail → 5 Checkout
     switch (step) {
       case 0:
         return (
@@ -118,7 +374,10 @@ export default function Home() {
           <StepLocation
             location={location}
             onLocationChange={setLocation}
-            onContinue={goForward}
+            onContinue={() => {
+              saveLocationToMemory(location)
+              goForward()
+            }}
             onBack={goBack}
           />
         )
@@ -127,7 +386,10 @@ export default function Home() {
           <StepPreferences
             preferences={preferences}
             onPreferencesChange={setPreferences}
-            onContinue={goForward}
+            onContinue={() => {
+              savePrefsToMemory(preferences)
+              goForward()
+            }}
             onBack={goBack}
           />
         )
@@ -192,7 +454,7 @@ export default function Home() {
             SeeFood
           </button>
           <div className="flex items-center gap-3">
-            {step < 6 && (
+            {step < checkoutStep && (
               <span className="text-xs text-muted-foreground">
                 AI-powered ordering
               </span>
@@ -210,12 +472,12 @@ export default function Home() {
           </div>
         </header>
 
-        {step < 6 && !showConfirmation && (
-          <StepIndicator currentStep={step} totalSteps={TOTAL_STEPS} />
+        {!isReturningUser && step < 5 && !showConfirmation && (
+          <StepIndicator currentStep={step} totalSteps={ONBOARDING_STEPS} />
         )}
 
         <div
-          key={step}
+          key={`${isReturningUser ? "r" : "n"}-${step}`}
           className={`flex-1 animate-in duration-300 ${
             direction === "forward"
               ? "fade-in-0 slide-in-from-right-4"

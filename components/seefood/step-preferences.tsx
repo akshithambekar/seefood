@@ -41,6 +41,83 @@ export const defaultPreferences: Preferences = {
   },
 }
 
+/**
+ * Attempts to reconstruct Preferences from Supermemory profile facts.
+ * Profile facts are natural-language strings like "Maximum price: $50".
+ * Returns a partial merge over defaults, or null if nothing useful was found.
+ */
+export function parsePreferencesFromProfile(
+  facts: string[]
+): Preferences | null {
+  const merged = { ...defaultPreferences }
+  let found = false
+  const joined = facts.join("\n").toLowerCase()
+
+  for (const line of facts) {
+    const lower = line.toLowerCase()
+
+    const priceMatch = lower.match(/(?:max(?:imum)?\s+price|price[^:]*?):\s*\$?(\d+)/)
+    if (priceMatch) {
+      merged.maxPrice = clamp(parseInt(priceMatch[1], 10), 5, 70)
+      found = true
+    }
+
+    const deliveryMatch = lower.match(
+      /(?:max(?:imum)?\s+delivery\s+time|delivery[^:]*?):\s*(\d+)/
+    )
+    if (deliveryMatch) {
+      merged.maxDelivery = clamp(parseInt(deliveryMatch[1], 10), 10, 60)
+      found = true
+    }
+
+    const ratingMatch = lower.match(
+      /(?:min(?:imum)?\s+rating|rating[^:]*?):\s*(\d+(?:\.\d+)?)/
+    )
+    if (ratingMatch) {
+      merged.minRating = clamp(parseFloat(ratingMatch[1]), 0, 5)
+      found = true
+    }
+
+    const priceWt = lower.match(/price\s+importance:\s*(\d+)/)
+    if (priceWt) {
+      merged.weights = { ...merged.weights, price: clamp(parseInt(priceWt[1], 10), 0, 100) }
+      found = true
+    }
+    const deliveryWt = lower.match(/delivery\s+(?:time\s+)?importance:\s*(\d+)/)
+    if (deliveryWt) {
+      merged.weights = { ...merged.weights, delivery: clamp(parseInt(deliveryWt[1], 10), 0, 100) }
+      found = true
+    }
+    const ratingWt = lower.match(/rating\s+importance:\s*(\d+)/)
+    if (ratingWt) {
+      merged.weights = { ...merged.weights, rating: clamp(parseInt(ratingWt[1], 10), 0, 100) }
+      found = true
+    }
+  }
+
+  const dietaryKeys: { keyword: string; key: keyof Preferences["dietary"] }[] = [
+    { keyword: "vegan", key: "vegan" },
+    { keyword: "vegetarian", key: "vegetarian" },
+    { keyword: "halal", key: "halal" },
+    { keyword: "kosher", key: "kosher" },
+    { keyword: "gluten-free", key: "glutenFree" },
+    { keyword: "gluten free", key: "glutenFree" },
+  ]
+
+  for (const { keyword, key } of dietaryKeys) {
+    if (joined.includes(keyword)) {
+      merged.dietary = { ...merged.dietary, [key]: true }
+      found = true
+    }
+  }
+
+  return found ? merged : null
+}
+
+function clamp(v: number, min: number, max: number) {
+  return Math.min(max, Math.max(min, v))
+}
+
 const dietaryFlags: { key: keyof Preferences["dietary"]; label: string }[] = [
   { key: "vegan", label: "Vegan" },
   { key: "vegetarian", label: "Vegetarian" },
