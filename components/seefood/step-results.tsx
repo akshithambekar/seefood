@@ -1,0 +1,346 @@
+"use client"
+
+import { useState, useEffect, useMemo } from "react"
+import { ArrowLeft, SlidersHorizontal, X } from "lucide-react"
+import { Spinner } from "@/components/ui/spinner"
+import { Slider } from "@/components/ui/slider"
+import { Button } from "@/components/ui/button"
+import { FoodCard } from "@/components/seefood/food-card"
+import { CategoryChip } from "@/components/seefood/category-chip"
+import type { FoodItem } from "@/lib/mock-data"
+import { foodItems as mockFoodItems, categories } from "@/lib/mock-data"
+import type { Preferences } from "@/components/seefood/step-preferences"
+
+const searchMessages = [
+  "Launching browser-use agents...",
+  "Searching DoorDash, Uber Eats, Grubhub...",
+  "Scraping menus and prices...",
+  "Comparing prices and ratings...",
+  "Applying weighted scoring...",
+]
+
+interface StepResultsProps {
+  query: string
+  selectedCategory: string
+  location: string
+  preferences: Preferences
+  onSelectItem: (item: FoodItem) => void
+  onBack: () => void
+}
+
+function computeScore(item: FoodItem, prefs: Preferences): number {
+  const totalWeight =
+    prefs.weights.price + prefs.weights.delivery + prefs.weights.rating
+  if (totalWeight === 0) return 0
+
+  const priceScore = 1 - item.price / 70
+  const deliveryScore = 1 - item.deliveryTime / 60
+  const ratingScore = item.rating / 5
+
+  return (
+    (priceScore * prefs.weights.price +
+      deliveryScore * prefs.weights.delivery +
+      ratingScore * prefs.weights.rating) /
+    totalWeight
+  )
+}
+
+export function StepResults({
+  query,
+  selectedCategory,
+  location,
+  preferences,
+  onSelectItem,
+  onBack,
+}: StepResultsProps) {
+  const [searchPhase, setSearchPhase] = useState(0)
+  const [isSearching, setIsSearching] = useState(true)
+  const [showFilters, setShowFilters] = useState(false)
+  const [maxPrice, setMaxPrice] = useState(preferences.maxPrice)
+  const [maxDelivery, setMaxDelivery] = useState(preferences.maxDelivery)
+  const [minRating, setMinRating] = useState(preferences.minRating)
+  const [filterCategory, setFilterCategory] = useState(selectedCategory)
+  const [liveItems, setLiveItems] = useState<FoodItem[]>([])
+  const [usedLiveData, setUsedLiveData] = useState(false)
+
+  useEffect(() => {
+    const cuisine = selectedCategory || query || "popular"
+    const controller = new AbortController()
+
+    setIsSearching(true)
+    setSearchPhase(0)
+    setUsedLiveData(false)
+    setLiveItems([])
+
+    fetch("/api/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ location, cuisine }),
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        const data = await res.json()
+        if (res.ok) {
+          setLiveItems(Array.isArray(data.items) ? data.items : [])
+          setUsedLiveData(true)
+          return
+        }
+        throw new Error(data?.error ?? "Search failed")
+      })
+      .catch((err) => {
+        if (err?.name === "AbortError") return
+        console.error("Live search failed, using mock data:", err)
+      })
+      .finally(() => {
+        setIsSearching(false)
+      })
+
+    return () => controller.abort()
+  }, [location, selectedCategory, query])
+
+  useEffect(() => {
+    if (!isSearching) return
+    if (searchPhase < searchMessages.length - 1) {
+      const timer = setTimeout(() => setSearchPhase((p) => p + 1), 2200)
+      return () => clearTimeout(timer)
+    }
+  }, [searchPhase, isSearching])
+
+  const sourceItems = usedLiveData ? liveItems : mockFoodItems
+
+  const filteredAndScoredItems = useMemo(() => {
+    const activeDietary = Object.entries(preferences.dietary)
+      .filter(([, v]) => v)
+      .map(([k]) => {
+        const map: Record<string, string> = {
+          vegan: "Vegan",
+          vegetarian: "Vegetarian",
+          halal: "Halal",
+          kosher: "Kosher",
+          glutenFree: "Gluten-Free",
+        }
+        return map[k] || k
+      })
+
+    return sourceItems
+      .filter((item) => {
+        if (item.price > maxPrice) return false
+        if (item.deliveryTime > maxDelivery) return false
+        if (item.rating < minRating) return false
+        if (filterCategory && item.category !== filterCategory) return false
+        if (
+          activeDietary.length > 0 &&
+          !activeDietary.every((d) => item.dietary.includes(d))
+        )
+          return false
+        if (query && !usedLiveData) {
+          const q = query.toLowerCase()
+          return (
+            item.dishName.toLowerCase().includes(q) ||
+            item.restaurant.toLowerCase().includes(q) ||
+            item.category.toLowerCase().includes(q)
+          )
+        }
+        return true
+      })
+      .map((item) => ({
+        ...item,
+        score: computeScore(item, preferences),
+      }))
+      .sort((a, b) => b.score - a.score)
+  }, [sourceItems, maxPrice, maxDelivery, minRating, filterCategory, query, preferences, usedLiveData])
+
+  if (isSearching) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-6 px-1 py-20">
+        <Spinner className="size-8 text-foreground" />
+        <div className="flex flex-col items-center gap-2">
+          {searchMessages.map((msg, i) => (
+            <p
+              key={msg}
+              className={`text-sm transition-all duration-500 ${
+                i <= searchPhase
+                  ? "text-foreground opacity-100 translate-y-0"
+                  : "text-muted-foreground opacity-0 translate-y-2"
+              }`}
+            >
+              {i < searchPhase ? (
+                <span className="flex items-center gap-2">
+                  <span className="text-foreground">&#10003;</span>{" "}
+                  {msg.replace("...", "")}
+                </span>
+              ) : i === searchPhase ? (
+                msg
+              ) : null}
+            </p>
+          ))}
+        </div>
+        <p className="text-xs text-muted-foreground">
+          Scraping live results via browser-use
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col gap-4 px-1">
+      <div className="flex flex-col gap-2 pt-4">
+        <button
+          onClick={onBack}
+          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors w-fit -ml-1 mb-1"
+          aria-label="Go back"
+        >
+          <ArrowLeft className="size-4" />
+          Back
+        </button>
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            {filteredAndScoredItems.length} results found
+          </h1>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setShowFilters(!showFilters)}
+            className="rounded-lg gap-1.5"
+          >
+            <SlidersHorizontal className="size-3.5" />
+            Refine
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {usedLiveData
+            ? "Live results from delivery platforms \u00b7 sorted by weighted score"
+            : "Using sample data \u00b7 sorted by weighted score"}
+        </p>
+      </div>
+
+      {showFilters && (
+        <div className="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 animate-in fade-in-0 slide-in-from-top-2 duration-200">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-semibold text-foreground">
+              Refine Results
+            </p>
+            <button
+              onClick={() => setShowFilters(false)}
+              className="text-muted-foreground hover:text-foreground"
+              aria-label="Close filters"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium text-muted-foreground">
+                Max Price
+              </label>
+              <span className="text-xs font-semibold text-foreground">
+                ${maxPrice}
+              </span>
+            </div>
+            <Slider
+              value={[maxPrice]}
+              onValueChange={([v]) => setMaxPrice(v)}
+              min={5}
+              max={70}
+              step={5}
+            />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium text-muted-foreground">
+                Max Delivery Time
+              </label>
+              <span className="text-xs font-semibold text-foreground">
+                {maxDelivery} min
+              </span>
+            </div>
+            <Slider
+              value={[maxDelivery]}
+              onValueChange={([v]) => setMaxDelivery(v)}
+              min={10}
+              max={60}
+              step={5}
+            />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <label className="text-xs font-medium text-muted-foreground">
+                Min Rating
+              </label>
+              <span className="text-xs font-semibold text-foreground">
+                {minRating > 0 ? `${minRating}+` : "Any"}
+              </span>
+            </div>
+            <Slider
+              value={[minRating]}
+              onValueChange={([v]) => setMinRating(v)}
+              min={0}
+              max={5}
+              step={0.5}
+            />
+          </div>
+
+          <div className="flex flex-col gap-2">
+            <label className="text-xs font-medium text-muted-foreground">
+              Category
+            </label>
+            <div className="flex flex-wrap gap-1.5">
+              <CategoryChip
+                label="All"
+                selected={filterCategory === ""}
+                onClick={() => setFilterCategory("")}
+              />
+              {categories.map((cat) => (
+                <CategoryChip
+                  key={cat.id}
+                  label={cat.name}
+                  selected={filterCategory === cat.id}
+                  onClick={() =>
+                    setFilterCategory(
+                      filterCategory === cat.id ? "" : cat.id
+                    )
+                  }
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-col gap-3 pb-4">
+        {filteredAndScoredItems.map((item, index) => (
+          <div key={item.id} className="relative">
+            {index === 0 && (
+              <div className="absolute -top-1 -left-1 z-10 rounded-md bg-foreground px-2 py-0.5 text-[10px] font-bold text-background uppercase tracking-wider">
+                Best match
+              </div>
+            )}
+            <FoodCard item={item} onClick={onSelectItem} />
+          </div>
+        ))}
+        {filteredAndScoredItems.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-12 gap-2">
+            <p className="text-sm text-muted-foreground">
+              No results match your filters.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setMaxPrice(preferences.maxPrice)
+                setMaxDelivery(preferences.maxDelivery)
+                setMinRating(preferences.minRating)
+                setFilterCategory("")
+              }}
+            >
+              Reset filters
+            </Button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

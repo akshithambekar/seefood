@@ -1,0 +1,164 @@
+"use client"
+
+import { useState, useEffect, useRef } from "react"
+import { Check, AlertCircle } from "lucide-react"
+import { Spinner } from "@/components/ui/spinner"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { AgentCardVisual } from "@/components/seefood/agent-card-visual"
+import { agentCheckoutSteps } from "@/lib/mock-data"
+import type { FoodItem } from "@/lib/mock-data"
+import type { OrderResult } from "@/lib/order-execution/types"
+
+interface StepCheckoutProps {
+  item: FoodItem
+  tierIndex: number
+  location: string
+  onComplete: (result: OrderResult) => void
+  onError: (error: string) => void
+}
+
+export function StepCheckout({ item, tierIndex, location, onComplete, onError }: StepCheckoutProps) {
+  const [currentStep, setCurrentStep] = useState(0)
+  const [completedSteps, setCompletedSteps] = useState<number[]>([])
+  const [orderError, setOrderError] = useState<string | null>(null)
+  const hasStartedOrder = useRef(false)
+
+  useEffect(() => {
+    if (hasStartedOrder.current) return
+    hasStartedOrder.current = true
+
+    const tier = item.costTiers[tierIndex]
+
+    fetch("/api/order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        platform: item.platform,
+        restaurant_name: item.restaurant,
+        items: [{ name: `${item.dishName} (${tier.name})`, quantity: 1 }],
+        estimated_price: tier.price,
+        estimated_delivery_time: item.deliveryTime,
+        delivery_address: location,
+        payment_method: "saved_card",
+      }),
+    })
+      .then(async (res) => {
+        const data = (await res.json()) as OrderResult
+        if (data.status === "failed") {
+          setOrderError(data.error ?? "Order failed")
+          onError(data.error ?? "Order failed")
+        } else {
+          onComplete(data)
+        }
+      })
+      .catch((err) => {
+        const msg = err instanceof Error ? err.message : "Network error"
+        setOrderError(msg)
+        onError(msg)
+      })
+  }, [item, tierIndex, location, onComplete, onError])
+
+  useEffect(() => {
+    if (orderError) return
+    if (currentStep < agentCheckoutSteps.length) {
+      const timer = setTimeout(() => {
+        setCompletedSteps((prev) => [...prev, currentStep])
+        if (currentStep < agentCheckoutSteps.length - 1) {
+          setTimeout(() => setCurrentStep((s) => s + 1), 400)
+        }
+      }, 1800)
+      return () => clearTimeout(timer)
+    }
+  }, [currentStep, orderError])
+
+  return (
+    <div className="flex flex-col items-center gap-8 px-1 py-8">
+      <div className="flex flex-col items-center gap-2 text-center">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
+          {orderError ? "Order Failed" : "Placing your order"}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {orderError
+            ? "Something went wrong — see details below"
+            : "Your AI agent is handling everything"}
+        </p>
+      </div>
+
+      <AgentCardVisual />
+
+      <div className="flex w-full flex-col gap-3">
+        {agentCheckoutSteps.map((step, i) => {
+          const isCompleted = completedSteps.includes(i)
+          const isActive = currentStep === i && !isCompleted
+          const isPending = i > currentStep
+
+          return (
+            <div
+              key={step}
+              className={`flex items-center gap-3 rounded-xl border p-4 transition-all duration-300 ${
+                orderError
+                  ? "border-destructive/30 bg-card opacity-50"
+                  : isCompleted
+                    ? "border-foreground/20 bg-secondary"
+                    : isActive
+                      ? "border-foreground bg-card shadow-sm"
+                      : "border-border bg-card opacity-40"
+              }`}
+            >
+              <div className="flex size-6 shrink-0 items-center justify-center">
+                {isCompleted ? (
+                  <div className="flex size-6 items-center justify-center rounded-full bg-foreground animate-in zoom-in-50 duration-200">
+                    <Check className="size-3.5 text-background" />
+                  </div>
+                ) : isActive && !orderError ? (
+                  <Spinner className="size-5 text-foreground" />
+                ) : (
+                  <div className="size-2 rounded-full bg-muted-foreground/30" />
+                )}
+              </div>
+              <p
+                className={`text-sm transition-colors ${
+                  isPending
+                    ? "text-muted-foreground"
+                    : "text-foreground font-medium"
+                }`}
+              >
+                {isCompleted
+                  ? step.replace("...", "").replace("Agent o", "O").replace("agent", "Agent")
+                  : step}
+              </p>
+            </div>
+          )
+        })}
+      </div>
+
+      {orderError && (
+        <div className="flex w-full flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="size-4 text-destructive" />
+            <p className="text-sm font-medium text-destructive">Error</p>
+          </div>
+          <p className="text-sm text-muted-foreground">{orderError}</p>
+          <Button
+            variant="outline"
+            size="sm"
+            className="w-fit"
+            onClick={() => window.location.reload()}
+          >
+            Try Again
+          </Button>
+        </div>
+      )}
+
+      <div className="flex items-center gap-3">
+        <Badge variant="outline" className="text-xs font-normal gap-1.5">
+          Powered by browser-use
+        </Badge>
+        <Badge variant="outline" className="text-xs font-normal gap-1.5">
+          Secured by AgentCard
+        </Badge>
+      </div>
+    </div>
+  )
+}

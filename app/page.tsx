@@ -1,64 +1,186 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useCallback } from "react"
+import { StepIndicator } from "@/components/seefood/step-indicator"
+import { StepWelcome } from "@/components/seefood/step-welcome"
+import { StepLocation } from "@/components/seefood/step-location"
+import { StepPreferences, defaultPreferences } from "@/components/seefood/step-preferences"
+import type { Preferences } from "@/components/seefood/step-preferences"
+import { StepResults } from "@/components/seefood/step-results"
+import { StepDetail } from "@/components/seefood/step-detail"
+import { StepCheckout } from "@/components/seefood/step-checkout"
+import { StepConfirmation } from "@/components/seefood/step-confirmation"
+import type { FoodItem } from "@/lib/mock-data"
+import type { OrderResult } from "@/lib/order-execution/types"
 
-type OrderResult = {
-  status: "success" | "failed" | "pending"
-  order_id?: string
-  confirmed_total?: number
-  estimated_delivery_minutes?: number
-  confirmation_message?: string
-  error?: string
-}
+const TOTAL_STEPS = 6
 
 export default function Home() {
-  const [loading, setLoading] = useState(false)
-  const [result, setResult] = useState<OrderResult | null>(null)
+  const [step, setStep] = useState(0)
+  const [query, setQuery] = useState("")
+  const [selectedCategory, setSelectedCategory] = useState("")
+  const [location, setLocation] = useState("")
+  const [preferences, setPreferences] = useState<Preferences>(defaultPreferences)
+  const [selectedItem, setSelectedItem] = useState<FoodItem | null>(null)
+  const [selectedTierIndex, setSelectedTierIndex] = useState(0)
+  const [showConfirmation, setShowConfirmation] = useState(false)
+  const [direction, setDirection] = useState<"forward" | "back">("forward")
+  const [orderResult, setOrderResult] = useState<OrderResult | null>(null)
 
-  async function runTestOrder() {
-    setLoading(true)
-    setResult(null)
+  const goForward = useCallback(() => {
+    setDirection("forward")
+    setStep((s) => s + 1)
+  }, [])
 
-    try {
-      const response = await fetch("/api/order", { method: "POST" })
-      const data = (await response.json()) as OrderResult
-      setResult(data)
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Unexpected request failure"
-      setResult({ status: "failed", error: message })
-    } finally {
-      setLoading(false)
+  const goBack = useCallback(() => {
+    setDirection("back")
+    setStep((s) => s - 1)
+  }, [])
+
+  const handleSelectItem = useCallback(
+    (item: FoodItem) => {
+      setSelectedItem(item)
+      setSelectedTierIndex(0)
+      goForward()
+    },
+    [goForward]
+  )
+
+  const handleCheckoutComplete = useCallback((result: OrderResult) => {
+    setOrderResult(result)
+    setShowConfirmation(true)
+  }, [])
+
+  const handleCheckoutError = useCallback((_error: string) => {
+    // Error is displayed inline in StepCheckout
+  }, [])
+
+  const handleOrderAgain = useCallback(() => {
+    setShowConfirmation(false)
+    setOrderResult(null)
+    setStep(0)
+    setQuery("")
+    setSelectedCategory("")
+    setLocation("")
+    setPreferences(defaultPreferences)
+    setSelectedItem(null)
+    setSelectedTierIndex(0)
+  }, [])
+
+  const renderStep = () => {
+    switch (step) {
+      case 0:
+        return (
+          <StepWelcome
+            query={query}
+            selectedCategory={selectedCategory}
+            onQueryChange={setQuery}
+            onCategorySelect={setSelectedCategory}
+            onContinue={goForward}
+          />
+        )
+      case 1:
+        return (
+          <StepLocation
+            location={location}
+            onLocationChange={setLocation}
+            onContinue={goForward}
+            onBack={goBack}
+          />
+        )
+      case 2:
+        return (
+          <StepPreferences
+            preferences={preferences}
+            onPreferencesChange={setPreferences}
+            onContinue={goForward}
+            onBack={goBack}
+          />
+        )
+      case 3:
+        return (
+          <StepResults
+            query={query}
+            selectedCategory={selectedCategory}
+            location={location}
+            preferences={preferences}
+            onSelectItem={handleSelectItem}
+            onBack={goBack}
+          />
+        )
+      case 4:
+        if (!selectedItem) return null
+        return (
+          <StepDetail
+            item={selectedItem}
+            selectedTierIndex={selectedTierIndex}
+            onSelectTier={setSelectedTierIndex}
+            onOrder={goForward}
+            onBack={goBack}
+          />
+        )
+      case 5:
+        if (!selectedItem) return null
+        return (
+          <StepCheckout
+            item={selectedItem}
+            tierIndex={selectedTierIndex}
+            location={location}
+            onComplete={handleCheckoutComplete}
+            onError={handleCheckoutError}
+          />
+        )
+      default:
+        return null
     }
   }
 
   return (
-    <main className="min-h-screen bg-zinc-950 text-zinc-100">
-      <section className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-center gap-8 px-6 py-16">
-        <div className="space-y-3">
-          <p className="text-xs uppercase tracking-[0.25em] text-zinc-400">Seefood Agent Sandbox</p>
-          <h1 className="text-4xl font-semibold tracking-tight">Order Execution Test</h1>
-          <p className="max-w-2xl text-zinc-300">
-            Trigger the order execution agent with a safe fake payload. No account fields are required
-            in this UI.
-          </p>
-        </div>
+    <main className="min-h-dvh bg-background">
+      <div className="mx-auto flex min-h-dvh max-w-md flex-col px-4">
+        {/* Header */}
+        <header className="flex items-center justify-between py-4">
+          <button
+            onClick={handleOrderAgain}
+            className="text-lg font-bold tracking-tight text-foreground"
+          >
+            SeeFood
+          </button>
+          {step < 5 && (
+            <span className="text-xs text-muted-foreground">
+              AI-powered ordering
+            </span>
+          )}
+        </header>
 
-        <button
-          type="button"
-          onClick={runTestOrder}
-          disabled={loading}
-          className="w-fit rounded-full bg-emerald-400 px-6 py-3 text-sm font-semibold text-zinc-950 transition hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-60"
+        {/* Progress */}
+        {step < 5 && !showConfirmation && (
+          <StepIndicator currentStep={step} totalSteps={TOTAL_STEPS} />
+        )}
+
+        {/* Step Content */}
+        <div
+          key={step}
+          className={`flex-1 animate-in duration-300 ${
+            direction === "forward"
+              ? "fade-in-0 slide-in-from-right-4"
+              : "fade-in-0 slide-in-from-left-4"
+          }`}
         >
-          {loading ? "Running..." : "Run Test Order"}
-        </button>
-
-        <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-5">
-          <p className="mb-3 text-xs uppercase tracking-[0.2em] text-zinc-400">Latest Result</p>
-          <pre className="overflow-x-auto whitespace-pre-wrap text-sm text-zinc-100">
-            {result ? JSON.stringify(result, null, 2) : "No result yet."}
-          </pre>
+          {renderStep()}
         </div>
-      </section>
+      </div>
+
+      {/* Confirmation Modal */}
+      {selectedItem && (
+        <StepConfirmation
+          open={showConfirmation}
+          item={selectedItem}
+          tierPrice={selectedItem.costTiers[selectedTierIndex].price}
+          orderResult={orderResult}
+          onOrderAgain={handleOrderAgain}
+        />
+      )}
     </main>
   )
 }

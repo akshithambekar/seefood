@@ -1,0 +1,73 @@
+"""
+API-friendly search wrapper. All progress goes to stderr; only JSON to stdout.
+
+Usage:
+    python search_api.py --location "Chicago, IL" --cuisine "sushi"
+    python search_api.py --location "NYC" --cuisine "pizza" --platforms doordash ubereats
+"""
+
+import asyncio
+import argparse
+import json
+import sys
+import os
+from io import StringIO
+from dotenv import load_dotenv
+
+load_dotenv()
+load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env.local"))
+
+from doordash_agent import run_doordash_agent
+from grubhub_agent import run_grubhub_agent
+from ubereats_agent import run_ubereats_agent
+from schema import PlatformResults
+
+AGENTS = {
+    "doordash": run_doordash_agent,
+    "grubhub": run_grubhub_agent,
+    "ubereats": run_ubereats_agent,
+}
+
+
+async def search(location: str, cuisine: str, platforms: list[str], max_results: int):
+    old_stdout = sys.stdout
+    sys.stdout = StringIO()
+
+    try:
+        async def _run(name: str):
+            fn = AGENTS[name]
+            result = await fn(location=location, cuisine=cuisine, max_results=max_results)
+            return name, result
+
+        tasks = [asyncio.create_task(_run(name)) for name in platforms]
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+
+        per_platform: dict[str, dict] = {}
+        for r in results:
+            if isinstance(r, Exception):
+                print(f"Error: {r}", file=sys.stderr)
+                continue
+            name, platform_result = r
+            per_platform[name] = platform_result.model_dump()
+            print(f"[{name}] {len(platform_result.restaurants)} restaurants", file=sys.stderr)
+
+        output = {
+            "location": location,
+            "cuisine_searched": cuisine,
+            "results_by_platform": per_platform,
+        }
+    finally:
+        sys.stdout = old_stdout
+
+    print(json.dumps(output))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--location", required=True)
+    parser.add_argument("--cuisine", required=True)
+    parser.add_argument("--platforms", nargs="+", default=list(AGENTS.keys()), choices=list(AGENTS.keys()))
+    parser.add_argument("--max-results", type=int, default=3)
+    args = parser.parse_args()
+
+    asyncio.run(search(args.location, args.cuisine, args.platforms, args.max_results))
