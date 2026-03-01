@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useMemo } from "react"
-import { ArrowLeft, SlidersHorizontal, X } from "lucide-react"
+import { ArrowLeft, SlidersHorizontal, X, Check } from "lucide-react"
 import { Spinner } from "@/components/ui/spinner"
 import { Slider } from "@/components/ui/slider"
 import { Button } from "@/components/ui/button"
@@ -11,13 +11,12 @@ import type { FoodItem } from "@/lib/mock-data"
 import { foodItems as mockFoodItems, categories } from "@/lib/mock-data"
 import type { Preferences } from "@/components/seefood/step-preferences"
 
-const searchMessages = [
-  "Launching browser-use agents...",
-  "Searching DoorDash, Uber Eats, Grubhub...",
-  "Scraping menus and prices...",
-  "Comparing prices and ratings...",
-  "Applying weighted scoring...",
-]
+const PLATFORMS = ["doordash", "ubereats", "grubhub"] as const
+const PLATFORM_LABELS: Record<string, string> = {
+  doordash: "DoorDash",
+  ubereats: "Uber Eats",
+  grubhub: "Grubhub",
+}
 
 interface StepResultsProps {
   query: string
@@ -53,7 +52,6 @@ export function StepResults({
   onSelectItem,
   onBack,
 }: StepResultsProps) {
-  const [searchPhase, setSearchPhase] = useState(0)
   const [isSearching, setIsSearching] = useState(true)
   const [showFilters, setShowFilters] = useState(false)
   const [maxPrice, setMaxPrice] = useState(preferences.maxPrice)
@@ -62,13 +60,14 @@ export function StepResults({
   const [filterCategory, setFilterCategory] = useState(selectedCategory)
   const [liveItems, setLiveItems] = useState<FoodItem[]>([])
   const [usedLiveData, setUsedLiveData] = useState(false)
+  const [agentProgress, setAgentProgress] = useState<Record<string, number>>({})
 
   useEffect(() => {
     const cuisine = selectedCategory || query || "popular"
     const controller = new AbortController()
 
     setIsSearching(true)
-    setSearchPhase(0)
+    setAgentProgress({})
     setUsedLiveData(false)
     setLiveItems([])
 
@@ -79,32 +78,60 @@ export function StepResults({
       signal: controller.signal,
     })
       .then(async (res) => {
-        const data = await res.json()
-        if (res.ok) {
-          setLiveItems(Array.isArray(data.items) ? data.items : [])
-          setUsedLiveData(true)
-          return
+        if (!res.ok || !res.body) throw new Error("Search failed")
+
+        const reader = res.body.getReader()
+        const decoder = new TextDecoder()
+        let buffer = ""
+
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+
+          buffer += decoder.decode(value, { stream: true })
+          const lines = buffer.split("\n")
+          buffer = lines.pop() ?? ""
+
+          for (const line of lines) {
+            if (!line.startsWith("data: ")) continue
+            try {
+              const event = JSON.parse(line.slice(6)) as {
+                type: "progress" | "done" | "error"
+                agent?: string
+                count?: number
+                items?: FoodItem[]
+                fallback?: boolean
+                message?: string
+              }
+              if (event.type === "progress" && event.agent !== undefined) {
+                setAgentProgress((prev) => ({
+                  ...prev,
+                  [event.agent!]: event.count ?? 0,
+                }))
+              } else if (event.type === "done") {
+                setLiveItems(Array.isArray(event.items) ? event.items : [])
+                setUsedLiveData(!event.fallback)
+                setIsSearching(false)
+              } else if (event.type === "error") {
+                setIsSearching(false)
+              }
+            } catch {
+              // skip malformed events
+            }
+          }
         }
-        throw new Error(data?.error ?? "Search failed")
+
+        // safety net — ensure we exit loading state if stream closes without a done event
+        setIsSearching(false)
       })
       .catch((err) => {
         if (err?.name === "AbortError") return
         console.error("Live search failed, using mock data:", err)
-      })
-      .finally(() => {
         setIsSearching(false)
       })
 
     return () => controller.abort()
   }, [location, selectedCategory, query])
-
-  useEffect(() => {
-    if (!isSearching) return
-    if (searchPhase < searchMessages.length - 1) {
-      const timer = setTimeout(() => setSearchPhase((p) => p + 1), 2200)
-      return () => clearTimeout(timer)
-    }
-  }, [searchPhase, isSearching])
 
   const sourceItems = usedLiveData ? liveItems : mockFoodItems
 
@@ -150,39 +177,77 @@ export function StepResults({
       .sort((a, b) => b.score - a.score)
   }, [sourceItems, maxPrice, maxDelivery, minRating, filterCategory, query, preferences, usedLiveData])
 
+  const completedCount = Object.keys(agentProgress).length
+  const totalPlatforms = PLATFORMS.length
+
+  // Agent progress loading screen
   if (isSearching) {
     return (
-      <div className="flex flex-col items-center justify-center gap-6 px-1 py-20">
-        <Spinner className="size-8 text-foreground" />
-        <div className="flex flex-col items-center gap-2">
-          {searchMessages.map((msg, i) => (
-            <p
-              key={msg}
-              className={`text-sm transition-all duration-500 ${
-                i <= searchPhase
-                  ? "text-foreground opacity-100 translate-y-0"
-                  : "text-muted-foreground opacity-0 translate-y-2"
-              }`}
-            >
-              {i < searchPhase ? (
-                <span className="flex items-center gap-2">
-                  <span className="text-foreground">&#10003;</span>{" "}
-                  {msg.replace("...", "")}
-                </span>
-              ) : i === searchPhase ? (
-                msg
-              ) : null}
-            </p>
-          ))}
+      <div className="flex flex-col items-center gap-6 px-1 py-16">
+        <div className="flex flex-col items-center gap-2 text-center">
+          <Spinner className="size-8 text-foreground" />
+          <h2 className="text-lg font-bold tracking-tight text-foreground">
+            Agents at work
+          </h2>
+          <p className="text-xs text-muted-foreground">
+            Scraping live results from 3 platforms
+          </p>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Scraping live results via browser-use
-        </p>
+
+        <div className="flex w-full flex-col gap-2">
+          {PLATFORMS.map((platform) => {
+            const done = platform in agentProgress
+            const count = agentProgress[platform]
+            return (
+              <div
+                key={platform}
+                className={`flex items-center gap-3 rounded-xl border p-3.5 transition-all duration-500 ${
+                  done
+                    ? "border-foreground/20 bg-secondary"
+                    : "border-border bg-card opacity-60"
+                }`}
+              >
+                <div className="size-5 shrink-0">
+                  {done ? (
+                    <div className="flex size-5 items-center justify-center rounded-full bg-foreground animate-in zoom-in-50 duration-200">
+                      <Check className="size-3 text-background" />
+                    </div>
+                  ) : (
+                    <Spinner className="size-4 text-muted-foreground" />
+                  )}
+                </div>
+                <span className="text-sm font-medium text-foreground">
+                  {PLATFORM_LABELS[platform]}
+                </span>
+                {done && (
+                  <span className="ml-auto text-xs text-muted-foreground">
+                    {count} {count === 1 ? "restaurant" : "restaurants"}
+                  </span>
+                )}
+              </div>
+            )
+          })}
+        </div>
+
+        <div className="flex w-full flex-col gap-2">
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>{completedCount} / {totalPlatforms} agents done</span>
+            <span>{Math.round((completedCount / totalPlatforms) * 100)}%</span>
+          </div>
+          <div className="h-1 w-full overflow-hidden rounded-full bg-secondary">
+            <div
+              className="h-1 rounded-full bg-foreground transition-all duration-500 ease-out"
+              style={{ width: `${(completedCount / totalPlatforms) * 100}%` }}
+            />
+          </div>
+        </div>
       </div>
     )
   }
 
+  // Results
   return (
+    <>
     <div className="flex flex-col gap-4 px-1">
       <div className="flex flex-col gap-2 pt-4">
         <button
@@ -342,5 +407,6 @@ export function StepResults({
         )}
       </div>
     </div>
+    </>
   )
 }
