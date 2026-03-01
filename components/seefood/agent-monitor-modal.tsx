@@ -128,7 +128,7 @@ export function AgentMonitorModal({ open, onClose, onActiveChange }: Props) {
         </div>
 
         {/* ── Body ── */}
-        <div className="flex-1 overflow-y-auto max-h-72 p-3 flex flex-col gap-2">
+        <div className="flex-1 overflow-y-auto max-h-[32rem] p-3 flex flex-col gap-2">
           {orders.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 gap-2 text-muted-foreground">
               <CheckCircle2 className="size-6 opacity-40" />
@@ -181,41 +181,62 @@ function OrderRow({ order }: { order: ActiveOrder }) {
   const sinceIso = isProcessing && order.startedAt ? order.startedAt : order.createdAt
   const dotColor  = PLATFORM_COLORS[order.platform] ?? "bg-muted-foreground"
   const label     = PLATFORM_LABELS[order.platform] ?? order.platform
+  const liveUrl   = isProcessing ? order.liveViewUrl : null
 
   return (
-    <div className="flex items-start gap-2.5 rounded-xl border border-border bg-secondary/30 px-3 py-2.5">
-      {/* Platform dot */}
-      <span className={`mt-0.5 size-2 rounded-full shrink-0 ${dotColor} ${isProcessing ? "animate-pulse" : ""}`} />
+    <div className="rounded-xl border border-border bg-secondary/30 overflow-hidden">
+      {/* Order info row */}
+      <div className="flex items-start gap-2.5 px-3 py-2.5">
+        <span className={`mt-0.5 size-2 rounded-full shrink-0 ${dotColor} ${isProcessing ? "animate-pulse" : ""}`} />
 
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-xs font-semibold text-foreground truncate">
-            {order.restaurantName}
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold text-foreground truncate">
+              {order.restaurantName}
+            </p>
+            <span
+              className={`shrink-0 text-[10px] font-medium rounded-full px-2 py-0.5 ${
+                isProcessing
+                  ? "bg-blue-500/15 text-blue-600 dark:text-blue-400"
+                  : "bg-muted text-muted-foreground"
+              }`}
+            >
+              {isProcessing ? "running" : "queued"}
+            </span>
+          </div>
+          <p className="text-[11px] text-muted-foreground mt-0.5">
+            {label} · {order.itemCount} item{order.itemCount !== 1 ? "s" : ""}
           </p>
-          <span
-            className={`shrink-0 text-[10px] font-medium rounded-full px-2 py-0.5 ${
-              isProcessing
-                ? "bg-blue-500/15 text-blue-600 dark:text-blue-400"
-                : "bg-muted text-muted-foreground"
-            }`}
-          >
-            {isProcessing ? "running" : "queued"}
-          </span>
+          <p className="text-[10px] text-muted-foreground/60 flex items-center gap-0.5 mt-1">
+            <Clock className="size-2.5" />
+            {elapsed(sinceIso)}
+          </p>
         </div>
-        <p className="text-[11px] text-muted-foreground mt-0.5">
-          {label} · {order.itemCount} item{order.itemCount !== 1 ? "s" : ""}
-        </p>
-        <p className="text-[10px] text-muted-foreground/60 flex items-center gap-0.5 mt-1">
-          <Clock className="size-2.5" />
-          {elapsed(sinceIso)}
-        </p>
+
+        {isProcessing ? (
+          <Loader2 className="size-3.5 shrink-0 mt-0.5 text-muted-foreground/50 animate-spin" />
+        ) : (
+          <AlertCircle className="size-3.5 shrink-0 mt-0.5 text-muted-foreground/30" />
+        )}
       </div>
 
-      {isProcessing ? (
-        <Loader2 className="size-3.5 shrink-0 mt-0.5 text-muted-foreground/50 animate-spin" />
-      ) : (
-        <AlertCircle className="size-3.5 shrink-0 mt-0.5 text-muted-foreground/30" />
-      )}
+      {liveUrl && <LivePreview url={liveUrl} title={order.restaurantName} />}
+    </div>
+  )
+}
+
+function LivePreview({ url, title }: { url: string; title: string }) {
+  const [hidden, setHidden] = useState(false)
+  if (hidden) return null
+  return (
+    <div className="border-t border-border">
+      <iframe
+        src={url}
+        title={`Live view — ${title}`}
+        className="w-full h-40 block"
+        sandbox="allow-scripts allow-same-origin allow-forms"
+        onError={() => setHidden(true)}
+      />
     </div>
   )
 }

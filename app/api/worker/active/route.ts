@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { requireUserId } from "@/lib/clerk-server"
 import { prisma } from "@/lib/db"
+import { getLiveUrl } from "@/lib/order-live-urls"
 
 export interface ActiveOrder {
   id: string
@@ -10,6 +11,7 @@ export interface ActiveOrder {
   createdAt: string
   startedAt: string | null
   itemCount: number
+  liveViewUrl: string | null
 }
 
 export async function GET() {
@@ -41,6 +43,7 @@ export async function GET() {
     createdAt: o.createdAt.toISOString(),
     startedAt: o.startedAt?.toISOString() ?? null,
     itemCount: Array.isArray(o.items) ? (o.items as unknown[]).length : 0,
+    liveViewUrl: (() => { try { return getLiveUrl(o.id) } catch { return null } })(),
   }))
 
   return NextResponse.json({

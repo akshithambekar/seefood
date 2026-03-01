@@ -269,7 +269,10 @@ async def process_job(client: httpx.AsyncClient, job: dict) -> None:
 
     # Step callback: fired by browser_use after every completed action.
     # Works in both local and bu-1-0 cloud mode.
+    _live_url_sent = False
+
     def _on_step(step_info=None) -> None:
+        nonlocal _live_url_sent
         try:
             if step_info is None:
                 return
@@ -290,6 +293,25 @@ async def process_job(client: httpx.AsyncClient, job: dict) -> None:
                 _push(f"▶ {act_str}")
         except Exception:
             pass
+
+        # Extract live view URL from the agent's browser session (best-effort, once)
+        if not _live_url_sent:
+            try:
+                session = getattr(agent, "browser_session", None)
+                live_url = getattr(session, "live_url", None)
+                if live_url:
+                    asyncio.create_task(
+                        client.post(
+                            f"{RAILWAY_URL}/api/worker/jobs/{job_id}/live-url",
+                            headers=HEADERS,
+                            json={"url": live_url},
+                            timeout=5,
+                        )
+                    )
+                    _live_url_sent = True
+                    log_job(f"       → live view URL registered")
+            except Exception:
+                pass  # non-fatal — live preview is best-effort
 
     try:
         profile = make_browser_profile()
