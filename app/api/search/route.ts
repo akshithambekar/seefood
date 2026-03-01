@@ -32,6 +32,7 @@ interface SearchOutput {
   location: string
   cuisine_searched: string
   results_by_platform: Record<string, PlatformResult>
+  errors_by_platform?: Record<string, string>
 }
 
 const CUISINE_IMAGE_MAP: Record<string, string> = {
@@ -178,7 +179,11 @@ export async function POST(request: Request) {
         const close = () => {
           if (closed) return
           closed = true
-          try { controller.close() } catch { /* already closed */ }
+          try {
+            controller.close()
+          } catch {
+            // controller already closed
+          }
         }
         const send = (event: object) => {
           if (closed) return
@@ -244,7 +249,16 @@ export async function POST(request: Request) {
             if (code === 0 && stdout.trim()) {
               const data = JSON.parse(stdout.trim()) as SearchOutput
               const items = transformToFoodItems(data)
-              send({ type: "done", items, fallback: false })
+              const errors = data.errors_by_platform ?? {}
+              const hasErrors = Object.keys(errors).length > 0
+              if (items.length === 0 && hasErrors) {
+                const summary = Object.entries(errors)
+                  .map(([platform, message]) => `${platform}: ${message}`)
+                  .join(" | ")
+                send({ type: "error", message: `Search agents returned no parsed restaurants. ${summary}` })
+              } else {
+                send({ type: "done", items, fallback: false, errorsByPlatform: errors })
+              }
             } else {
               send({ type: "error", message: `Agent exited with code ${code}` })
             }

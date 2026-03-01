@@ -74,19 +74,22 @@ async def search(location: str, cuisine: str, platforms: list[str], max_results:
             try:
                 fn = AGENTS[name]
                 result = await fn(location=location, cuisine=cuisine, max_results=max_results)
-                return name, result
+                return name, result, None
+            except Exception as exc:
+                return name, None, f"{type(exc).__name__}: {exc}"
             finally:
                 _current_agent.reset(token)
 
         tasks = [asyncio.create_task(_run(name)) for name in platforms]
-        results = await asyncio.gather(*tasks, return_exceptions=True)
+        results = await asyncio.gather(*tasks)
 
         per_platform: dict[str, dict] = {}
-        for r in results:
-            if isinstance(r, Exception):
-                print(f"Error: {r}", file=sys.stderr)
+        errors_by_platform: dict[str, str] = {}
+        for name, platform_result, error in results:
+            if error:
+                errors_by_platform[name] = error
+                print(f"[{name}] error: {error}", file=sys.stderr)
                 continue
-            name, platform_result = r
             per_platform[name] = platform_result.model_dump()
             print(f"[{name}] {len(platform_result.restaurants)} restaurants", file=sys.stderr)
 
@@ -94,6 +97,7 @@ async def search(location: str, cuisine: str, platforms: list[str], max_results:
             "location": location,
             "cuisine_searched": cuisine,
             "results_by_platform": per_platform,
+            "errors_by_platform": errors_by_platform,
         }
     finally:
         sys.stdout = old_stdout
