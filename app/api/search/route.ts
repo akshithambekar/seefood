@@ -174,7 +174,14 @@ export async function POST(request: Request) {
 
     const stream = new ReadableStream({
       start(controller) {
+        let closed = false
+        const close = () => {
+          if (closed) return
+          closed = true
+          close()
+        }
         const send = (event: object) => {
+          if (closed) return
           try {
             controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
           } catch {
@@ -235,13 +242,13 @@ export async function POST(request: Request) {
           } catch {
             send({ type: "error", message: "Failed to parse agent output" })
           }
-          controller.close()
+          close()
         })
 
         proc.on("error", (err: Error) => {
           console.error("[search agents spawn error]", err.message)
           send({ type: "error", message: err.message })
-          controller.close()
+          close()
         })
       },
     })

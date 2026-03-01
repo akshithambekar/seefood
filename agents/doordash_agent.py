@@ -34,7 +34,7 @@ async def run_doordash_agent(
     6. Price range ("$", "$$", "$$$")
     7. Cuisine category
     8. Any badges shown on the card (e.g. "Top Rated", "Most Liked")
-    9. Click into the restaurant and find the top 3 most featured or popular menu items,
+    9. Click into the restaurant and find the top 2 most featured or popular menu items,
        collecting each item's name, price (e.g. "$13.99"), and a short description if shown.
        Then go back to the results list.
 

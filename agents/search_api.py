@@ -14,7 +14,7 @@ import os
 from io import StringIO
 from dotenv import load_dotenv
 
-load_dotenv()
+load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
 load_dotenv(os.path.join(os.path.dirname(__file__), "..", ".env.local"))
 
 from doordash_agent import run_doordash_agent
