@@ -61,6 +61,7 @@ export function StepResults({
   const [liveItems, setLiveItems] = useState<FoodItem[]>([])
   const [usedLiveData, setUsedLiveData] = useState(false)
   const [agentProgress, setAgentProgress] = useState<Record<string, number>>({})
+  const [traceLines, setTraceLines] = useState<{ agent: string; message: string }[]>([])
 
   useEffect(() => {
     const cuisine = selectedCategory || query || "popular"
@@ -70,6 +71,7 @@ export function StepResults({
     setAgentProgress({})
     setUsedLiveData(false)
     setLiveItems([])
+    setTraceLines([])
 
     fetch("/api/search", {
       method: "POST",
@@ -96,14 +98,19 @@ export function StepResults({
             if (!line.startsWith("data: ")) continue
             try {
               const event = JSON.parse(line.slice(6)) as {
-                type: "progress" | "done" | "error"
+                type: "progress" | "done" | "error" | "trace"
                 agent?: string
                 count?: number
                 items?: FoodItem[]
                 fallback?: boolean
                 message?: string
               }
-              if (event.type === "progress" && event.agent !== undefined) {
+              if (event.type === "trace" && event.agent && event.message) {
+                setTraceLines((prev) => [
+                  ...prev.slice(-19),
+                  { agent: event.agent!, message: event.message! },
+                ])
+              } else if (event.type === "progress" && event.agent !== undefined) {
                 setAgentProgress((prev) => ({
                   ...prev,
                   [event.agent!]: event.count ?? 0,
@@ -241,6 +248,31 @@ export function StepResults({
             />
           </div>
         </div>
+
+        {traceLines.length > 0 && (
+          <div className="w-full rounded-xl border border-border bg-card overflow-hidden">
+            <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+              <div className="flex gap-1">
+                <div className="size-2 rounded-full bg-muted-foreground/30" />
+                <div className="size-2 rounded-full bg-muted-foreground/30" />
+                <div className="size-2 rounded-full bg-muted-foreground/30" />
+              </div>
+              <span className="text-[10px] text-muted-foreground font-medium tracking-wide uppercase">
+                Agent reasoning
+              </span>
+            </div>
+            <div className="flex flex-col gap-0.5 p-2.5 font-mono text-[11px] leading-relaxed">
+              {traceLines.slice(-8).map((line, i) => (
+                <div key={i} className="flex gap-2 min-w-0">
+                  <span className="shrink-0 w-16 truncate text-muted-foreground/60">
+                    {PLATFORM_LABELS[line.agent] ?? line.agent}
+                  </span>
+                  <span className="text-foreground/75 truncate">{line.message}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
     )
   }

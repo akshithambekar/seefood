@@ -11,6 +11,9 @@ import argparse
 import json
 import sys
 import os
+import re
+import logging
+import contextvars
 from io import StringIO
 from dotenv import load_dotenv
 
@@ -28,6 +31,38 @@ AGENTS = {
     "ubereats": run_ubereats_agent,
 }
 
+# ── Reasoning trace streaming ──────────────────────────────────────────────────
+
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+_current_agent: contextvars.ContextVar[str] = contextvars.ContextVar("agent_name", default="")
+
+
+class _TraceHandler(logging.Handler):
+    """Forwards browser_use INFO logs to stderr as structured JSON, tagged with agent name."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        try:
+            agent = _current_agent.get("")
+            if not agent:
+                return
+            msg = _ANSI_RE.sub("", record.getMessage()).strip()
+            if len(msg) < 4:
+                return
+            print(
+                json.dumps({"type": "trace", "agent": agent, "message": msg}),
+                file=sys.stderr,
+                flush=True,
+            )
+        except Exception:
+            pass
+
+
+# Replace browser_use's default stderr handler with our tagged JSON handler
+_bu_logger = logging.getLogger("browser_use")
+_bu_logger.handlers = [_TraceHandler(level=logging.INFO)]
+
+# ──────────────────────────────────────────────────────────────────────────────
+
 
 async def search(location: str, cuisine: str, platforms: list[str], max_results: int):
     old_stdout = sys.stdout
@@ -35,9 +70,13 @@ async def search(location: str, cuisine: str, platforms: list[str], max_results:
 
     try:
         async def _run(name: str):
-            fn = AGENTS[name]
-            result = await fn(location=location, cuisine=cuisine, max_results=max_results)
-            return name, result
+            token = _current_agent.set(name)
+            try:
+                fn = AGENTS[name]
+                result = await fn(location=location, cuisine=cuisine, max_results=max_results)
+                return name, result
+            finally:
+                _current_agent.reset(token)
 
         tasks = [asyncio.create_task(_run(name)) for name in platforms]
         results = await asyncio.gather(*tasks, return_exceptions=True)

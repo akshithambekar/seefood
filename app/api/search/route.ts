@@ -221,6 +221,15 @@ export async function POST(request: Request) {
           const lines = stderrBuf.split("\n")
           stderrBuf = lines.pop() ?? ""
           for (const line of lines) {
+            // Try structured JSON trace event first
+            try {
+              const parsed = JSON.parse(line) as { type: string; agent: string; message: string }
+              if (parsed.type === "trace" && parsed.agent && parsed.message) {
+                send({ type: "trace", agent: parsed.agent, message: parsed.message })
+                continue
+              }
+            } catch { /* not JSON, fall through */ }
+
             console.error("[search agents stderr]", line)
             const match = line.match(/^\[(\w+)\]\s+(\d+)\s+restaurants?/)
             if (match) {
