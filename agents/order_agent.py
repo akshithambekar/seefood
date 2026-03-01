@@ -35,7 +35,7 @@ from typing import Optional
 from dotenv import load_dotenv
 from pydantic import BaseModel
 from browser_use import Agent
-from auth.browser_factory import make_browser, make_llm
+from auth.browser_factory import make_browser_profile, make_llm
 from auth.card_vault import get_default_card, PlaintextCard
 
 load_dotenv()
@@ -201,18 +201,17 @@ async def run_order_agent(request: OrderRequest) -> OrderResult:
     print(f"[vault] Using card ...{card.last4} "
           f"(exp {card.exp_month:02d}/{card.exp_year})")
 
-    browser = make_browser()
+    profile = make_browser_profile()
     llm = make_llm()
 
     agent = Agent(
         task=_build_task(request, card),
         llm=llm,
-        browser=browser,
+        browser_profile=profile,
         output_model_schema=OrderResult,
     )
 
     history = await agent.run()
-    await browser.stop()
 
     raw = history.final_result()
     if raw:

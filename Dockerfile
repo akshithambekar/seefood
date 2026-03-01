@@ -11,17 +11,25 @@ WORKDIR /app
 COPY agents/requirements.txt agents/requirements.txt
 RUN pip3 install --no-cache-dir -r agents/requirements.txt --break-system-packages
 
-# Install Node deps
-COPY package.json package-lock.json ./
-RUN npm ci
+# IS_WORKER=true skips all Node.js build steps (worker only needs Python)
+ARG IS_WORKER=false
 
-# Copy everything else
+# Clerk publishable key must be inlined at Next.js build time
+ARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+
+# Install Node deps (web service only)
+COPY package.json package-lock.json ./
+RUN if [ "$IS_WORKER" != "true" ]; then npm ci; fi
+
+# Copy source
 COPY . .
 
-# Generate Prisma client and build Next.js
-# DATABASE_URL is only needed at runtime; use a placeholder so prisma generate
-# can validate the schema without a real DB connection during the image build.
-RUN DATABASE_URL=postgresql://build:build@localhost:5432/build npx prisma generate && npm run build
+# Generate Prisma client and build Next.js (web service only)
+# DATABASE_URL placeholder lets prisma generate run without a real DB at build time.
+RUN if [ "$IS_WORKER" != "true" ]; then \
+    DATABASE_URL=postgresql://build:build@localhost:5432/build npx prisma generate && npm run build; \
+  fi
 
-# Run migrations then start
-CMD ["sh", "-c", "npx prisma migrate deploy && npm start"]
+# Web: run migrations then start Next.js
+# Worker: run the Python polling worker
+CMD ["sh", "-c", "if [ \"$IS_WORKER\" = 'true' ]; then python3 agents/worker.py; else npx prisma migrate deploy && npm start; fi"]

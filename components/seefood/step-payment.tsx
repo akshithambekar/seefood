@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { CreditCard, CheckCircle, AlertTriangle, Eye, EyeOff, Loader2, X, Copy, Check, WifiOff, Wifi } from "lucide-react"
+import { CreditCard, CheckCircle, AlertTriangle, Eye, EyeOff, Loader2, X, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
@@ -36,7 +36,7 @@ interface AuthStatus {
   workerConnected?: boolean
 }
 
-type FormData = {
+type CardFormData = {
   card_number: string
   expiry: string
   cvv: string
@@ -54,20 +54,20 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
   const [savedCard, setSavedCard] = useState<SavedCard | null>(null)
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null)
   const [loading, setLoading] = useState(true)
-  const [showForm, setShowForm] = useState(false)
+  const [showCardForm, setShowCardForm] = useState(false)
   const [showCvv, setShowCvv] = useState(false)
-  const [formError, setFormError] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [checkingAuth, setCheckingAuth] = useState(false)
-  const [userConfirmedLogin, setUserConfirmedLogin] = useState(false)
+  const [cardError, setCardError] = useState<string | null>(null)
+  const [savingCard, setSavingCard] = useState(false)
 
-  // Worker token dialog state
-  const [showTokenDialog, setShowTokenDialog] = useState(false)
-  const [generatingToken, setGeneratingToken] = useState(false)
-  const [workerToken, setWorkerToken] = useState<string | null>(null)
-  const [copied, setCopied] = useState(false)
+  const [showConnectDialog, setShowConnectDialog] = useState(false)
+  const [connectEmail, setConnectEmail] = useState("")
+  const [connectPassword, setConnectPassword] = useState("")
+  const [showConnectPassword, setShowConnectPassword] = useState(false)
+  const [connectError, setConnectError] = useState<string | null>(null)
+  const [connecting, setConnecting] = useState(false)
+  const [disconnecting, setDisconnecting] = useState(false)
 
-  const [form, setForm] = useState<FormData>({
+  const [cardForm, setCardForm] = useState<CardFormData>({
     card_number: "",
     expiry: "",
     cvv: "",
@@ -77,20 +77,16 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
 
   const platformName = PLATFORM_NAMES[item.platform] ?? item.platform
 
-  const checkAuth = useCallback(async () => {
-    setCheckingAuth(true)
+  const refreshAuthStatus = useCallback(async () => {
     try {
       const res = await fetch(`/api/auth/status?platform=${item.platform}`)
-      const data = await res.json() as AuthStatus
+      const data = (await res.json()) as AuthStatus
       setAuthStatus(data)
     } catch {
-      setAuthStatus({ platform: item.platform, loggedIn: false, workerConnected: false })
-    } finally {
-      setCheckingAuth(false)
+      setAuthStatus({ platform: item.platform, loggedIn: false })
     }
   }, [item.platform])
 
-  // Load card status and auth status on mount
   useEffect(() => {
     async function init() {
       setLoading(true)
@@ -101,16 +97,16 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
 
       if (cardRes.status === "fulfilled") {
         setSavedCard(cardRes.value)
-        if (!cardRes.value.hasCard) setShowForm(true)
+        if (!cardRes.value.hasCard) setShowCardForm(true)
       } else {
         setSavedCard({ hasCard: false })
-        setShowForm(true)
+        setShowCardForm(true)
       }
 
       if (authRes.status === "fulfilled") {
         setAuthStatus(authRes.value)
       } else {
-        setAuthStatus({ platform: item.platform, loggedIn: false, workerConnected: false })
+        setAuthStatus({ platform: item.platform, loggedIn: false })
       }
 
       setLoading(false)
@@ -118,7 +114,6 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
     void init()
   }, [item.platform])
 
-  // Save pending order to localStorage
   useEffect(() => {
     if (!item) return
     try {
@@ -142,23 +137,23 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
     return digits
   }
 
-  function handleFormChange(field: keyof FormData, value: string) {
-    setForm((prev) => ({ ...prev, [field]: value }))
+  function handleCardFormChange(field: keyof CardFormData, value: string) {
+    setCardForm((prev) => ({ ...prev, [field]: value }))
   }
 
   async function handleSaveCard(e: React.FormEvent) {
     e.preventDefault()
-    setFormError(null)
+    setCardError(null)
 
-    const digits = form.card_number.replace(/\s/g, "")
+    const digits = cardForm.card_number.replace(/\s/g, "")
     if (digits.length < 13) {
-      setFormError("Please enter a valid card number.")
+      setCardError("Please enter a valid card number.")
       return
     }
 
-    const expiryParts = form.expiry.split("/")
+    const expiryParts = cardForm.expiry.split("/")
     if (expiryParts.length !== 2) {
-      setFormError("Please enter expiry as MM/YY.")
+      setCardError("Please enter expiry as MM/YY.")
       return
     }
 
@@ -167,35 +162,35 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
     const expYear = expYearShort < 100 ? 2000 + expYearShort : expYearShort
 
     if (!expMonth || expMonth < 1 || expMonth > 12) {
-      setFormError("Invalid expiry month.")
+      setCardError("Invalid expiry month.")
       return
     }
 
-    setSaving(true)
+    setSavingCard(true)
     try {
       const res = await fetch("/api/card", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           card_number: digits,
-          cvv: form.cvv,
+          cvv: cardForm.cvv,
           exp_month: expMonth,
           exp_year: expYear,
-          cardholder_name: form.cardholder_name,
-          billing_zip: form.billing_zip,
+          cardholder_name: cardForm.cardholder_name,
+          billing_zip: cardForm.billing_zip,
         }),
       })
-      const data = await res.json() as { success: boolean; last4?: string; error?: string }
+      const data = (await res.json()) as { success: boolean; last4?: string; error?: string }
       if (!data.success) {
-        setFormError(data.error ?? "Failed to save card.")
+        setCardError(data.error ?? "Failed to save card.")
         return
       }
       setSavedCard({ hasCard: true, last4: data.last4, label: `Card ${data.last4}` })
-      setShowForm(false)
+      setShowCardForm(false)
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "Network error")
+      setCardError(err instanceof Error ? err.message : "Network error")
     } finally {
-      setSaving(false)
+      setSavingCard(false)
     }
   }
 
@@ -207,42 +202,56 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
       body: JSON.stringify({ last4: savedCard.last4 }),
     })
     setSavedCard({ hasCard: false })
-    setShowForm(true)
-    setForm({ card_number: "", expiry: "", cvv: "", cardholder_name: "", billing_zip: "" })
+    setShowCardForm(true)
+    setCardForm({ card_number: "", expiry: "", cvv: "", cardholder_name: "", billing_zip: "" })
   }
 
-  async function handleConfirmLogin() {
-    setUserConfirmedLogin(false)
-    await checkAuth()
-    setUserConfirmedLogin(true)
-  }
-
-  async function handleGenerateToken() {
-    setGeneratingToken(true)
+  async function handleConnectAccount(e: React.FormEvent) {
+    e.preventDefault()
+    setConnectError(null)
+    setConnecting(true)
     try {
-      const res = await fetch("/api/worker/token", { method: "POST" })
-      const data = await res.json() as { token?: string; error?: string }
-      if (data.token) {
-        setWorkerToken(data.token)
-        setShowTokenDialog(true)
+      const res = await fetch("/api/auth/connect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          platform: item.platform,
+          email: connectEmail,
+          password: connectPassword,
+        }),
+      })
+      const data = (await res.json()) as { ok?: boolean; error?: string }
+      if (!data.ok) {
+        setConnectError(data.error ?? "Failed to save credentials.")
+        return
       }
-    } catch {
-      // silently fail
+      setShowConnectDialog(false)
+      setConnectEmail("")
+      setConnectPassword("")
+      await refreshAuthStatus()
+    } catch (err) {
+      setConnectError(err instanceof Error ? err.message : "Network error")
     } finally {
-      setGeneratingToken(false)
+      setConnecting(false)
     }
   }
 
-  async function handleCopyToken() {
-    if (!workerToken) return
-    await navigator.clipboard.writeText(workerToken)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+  async function handleDisconnect() {
+    setDisconnecting(true)
+    try {
+      await fetch("/api/auth/connect", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ platform: item.platform }),
+      })
+      await refreshAuthStatus()
+    } finally {
+      setDisconnecting(false)
+    }
   }
 
-  const cardReady = savedCard?.hasCard && !showForm
-  const workerConnected = authStatus?.workerConnected
-  const authReady = authStatus?.loggedIn || userConfirmedLogin
+  const cardReady = savedCard?.hasCard && !showCardForm
+  const authReady = authStatus?.loggedIn ?? false
   const canContinue = cardReady && authReady
 
   if (loading) {
@@ -254,8 +263,6 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
     )
   }
 
-  const railwayUrl = typeof window !== "undefined" ? window.location.origin : "https://your-app.up.railway.app"
-
   return (
     <div className="flex flex-col gap-6 py-6">
       <div className="flex flex-col gap-1">
@@ -265,7 +272,7 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
         </p>
       </div>
 
-      {savedCard?.hasCard && !showForm && (
+      {savedCard?.hasCard && !showCardForm && (
         <Card className="py-0 shadow-none">
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex items-center gap-3">
@@ -282,7 +289,7 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
                 variant="ghost"
                 size="sm"
                 className="text-xs text-muted-foreground"
-                onClick={() => setShowForm(true)}
+                onClick={() => setShowCardForm(true)}
               >
                 Change
               </Button>
@@ -299,8 +306,7 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
         </Card>
       )}
 
-      {/* Card input form */}
-      {showForm && (
+      {showCardForm && (
         <form onSubmit={handleSaveCard} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
             <Label className="text-xs text-muted-foreground">Card number</Label>
@@ -308,8 +314,8 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
               type="text"
               inputMode="numeric"
               placeholder="1234 5678 9012 3456"
-              value={form.card_number}
-              onChange={(e) => handleFormChange("card_number", formatCardNumber(e.target.value))}
+              value={cardForm.card_number}
+              onChange={(e) => handleCardFormChange("card_number", formatCardNumber(e.target.value))}
               required
             />
           </div>
@@ -321,8 +327,8 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
                 type="text"
                 inputMode="numeric"
                 placeholder="MM/YY"
-                value={form.expiry}
-                onChange={(e) => handleFormChange("expiry", formatExpiry(e.target.value))}
+                value={cardForm.expiry}
+                onChange={(e) => handleCardFormChange("expiry", formatExpiry(e.target.value))}
                 required
               />
             </div>
@@ -333,8 +339,8 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
                   type={showCvv ? "text" : "password"}
                   inputMode="numeric"
                   placeholder="123"
-                  value={form.cvv}
-                  onChange={(e) => handleFormChange("cvv", e.target.value.replace(/\D/g, "").slice(0, 4))}
+                  value={cardForm.cvv}
+                  onChange={(e) => handleCardFormChange("cvv", e.target.value.replace(/\D/g, "").slice(0, 4))}
                   required
                   className="pr-9"
                 />
@@ -356,8 +362,8 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
             <Input
               type="text"
               placeholder="Jane Smith"
-              value={form.cardholder_name}
-              onChange={(e) => handleFormChange("cardholder_name", e.target.value)}
+              value={cardForm.cardholder_name}
+              onChange={(e) => handleCardFormChange("cardholder_name", e.target.value)}
               required
             />
           </div>
@@ -368,29 +374,22 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
               type="text"
               inputMode="numeric"
               placeholder="10001"
-              value={form.billing_zip}
-              onChange={(e) => handleFormChange("billing_zip", e.target.value.replace(/\D/g, "").slice(0, 10))}
+              value={cardForm.billing_zip}
+              onChange={(e) => handleCardFormChange("billing_zip", e.target.value.replace(/\D/g, "").slice(0, 10))}
               required
             />
           </div>
 
-          {formError && (
-            <p className="text-xs text-destructive">{formError}</p>
-          )}
+          {cardError && <p className="text-xs text-destructive">{cardError}</p>}
 
           <div className="flex gap-2">
             {savedCard?.hasCard && (
-              <Button
-                type="button"
-                variant="outline"
-                className="flex-1"
-                onClick={() => setShowForm(false)}
-              >
+              <Button type="button" variant="outline" className="flex-1" onClick={() => setShowCardForm(false)}>
                 Cancel
               </Button>
             )}
-            <Button type="submit" disabled={saving} className="flex-1">
-              {saving ? (
+            <Button type="submit" disabled={savingCard} className="flex-1">
+              {savingCard ? (
                 <span className="flex items-center gap-2">
                   <Loader2 className="size-3.5 animate-spin" />
                   Saving…
@@ -403,100 +402,53 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
         </form>
       )}
 
-      {workerConnected ? (
-        <Alert className="border-green-500/30 bg-green-500/5">
-          <Wifi className="size-4 text-green-600" />
-          <AlertTitle className="text-green-700 dark:text-green-400">
-            Worker connected
-          </AlertTitle>
-        </Alert>
-      ) : (
-        <Alert className="border-amber-500/40 bg-amber-500/5">
-          <WifiOff className="size-4 text-amber-600" />
-          <AlertTitle className="text-amber-800 dark:text-amber-400">
-            Local worker not connected
-          </AlertTitle>
-          <AlertDescription className="text-amber-700 dark:text-amber-500">
-            <p>
-              To place orders, run the worker on your machine. It uses your local browser cookies to
-              authenticate with {platformName}.
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={generatingToken}
-              onClick={handleGenerateToken}
-              className="mt-2 w-fit border-amber-500/40 text-amber-800 dark:text-amber-400 hover:bg-amber-500/10"
-            >
-              {generatingToken ? (
-                <span className="flex items-center gap-2">
-                  <Loader2 className="size-3 animate-spin" />
-                  Generating…
-                </span>
-              ) : (
-                "Generate worker token"
-              )}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      )}
-
-      {authStatus?.loggedIn ? (
+      {authReady ? (
         <Alert className="border-green-500/30 bg-green-500/5">
           <CheckCircle className="size-4 text-green-600" />
           <AlertTitle className="text-green-700 dark:text-green-400">
-            Logged into {platformName} ✓
+            {platformName} account connected
           </AlertTitle>
+          <AlertDescription>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={disconnecting}
+              onClick={handleDisconnect}
+              className="mt-1 -ml-3 gap-1 text-xs text-muted-foreground hover:text-destructive"
+            >
+              {disconnecting ? <Loader2 className="size-3 animate-spin" /> : <Trash2 className="size-3" />}
+              Disconnect
+            </Button>
+          </AlertDescription>
         </Alert>
       ) : (
         <Alert className="border-amber-500/40 bg-amber-500/5">
           <AlertTriangle className="size-4 text-amber-600" />
           <AlertTitle className="text-amber-800 dark:text-amber-400">
-            Agent needs {platformName} login
+            Connect your {platformName} account
           </AlertTitle>
           <AlertDescription className="text-amber-700 dark:text-amber-500">
-            <p>
-              Run this command on your machine to authenticate your agent:
-            </p>
-            <code className="mt-1 block rounded-md bg-amber-500/10 px-2.5 py-1.5 text-xs font-mono text-amber-900 dark:text-amber-300 break-all">
-              python agents/auth/setup_auth.py --platforms {item.platform}
-            </code>
-            <p className="mt-1">After running it, click below to verify.</p>
+            <p>Your credentials are encrypted and only used by the ordering agent.</p>
             <Button
               variant="outline"
               size="sm"
-              disabled={checkingAuth}
-              onClick={handleConfirmLogin}
+              onClick={() => {
+                setConnectError(null)
+                setShowConnectDialog(true)
+              }}
               className="mt-2 w-fit border-amber-500/40 text-amber-800 dark:text-amber-400 hover:bg-amber-500/10"
             >
-              {checkingAuth ? (
-                <span className="flex items-center gap-2">
-                  <Loader2 className="size-3 animate-spin" />
-                  Checking…
-                </span>
-              ) : (
-                "I'm now logged in"
-              )}
+              Connect {platformName}
             </Button>
-            {userConfirmedLogin && !authStatus?.loggedIn && (
-              <p className="mt-1">
-                Still not detected — you can continue anyway if you&apos;re sure you&apos;re logged in.
-              </p>
-            )}
           </AlertDescription>
         </Alert>
       )}
 
-      {/* Navigation */}
       <div className="flex gap-3 pt-2">
         <Button variant="outline" onClick={onBack} className="flex-1">
           Back
         </Button>
-        <Button
-          disabled={!canContinue}
-          onClick={onNext}
-          className="flex-1"
-        >
+        <Button disabled={!canContinue} onClick={onNext} className="flex-1">
           Continue to checkout
         </Button>
       </div>
@@ -505,43 +457,86 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
         <p className="text-center text-xs text-muted-foreground -mt-2">
           {!cardReady
             ? "Add a payment card to continue"
-            : "Confirm your platform login to continue"}
+            : `Connect your ${platformName} account to continue`}
         </p>
       )}
 
-      {/* Worker token dialog */}
-      <Dialog open={showTokenDialog} onOpenChange={setShowTokenDialog}>
-        <DialogContent className="max-w-md">
+      <Dialog
+        open={showConnectDialog}
+        onOpenChange={(open) => {
+          if (!connecting) setShowConnectDialog(open)
+        }}
+      >
+        <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle>Worker token generated</DialogTitle>
+            <DialogTitle>Connect {platformName}</DialogTitle>
             <DialogDescription>
-              Copy this token — it will only be shown once. Use it to start your local worker.
+              Enter your {platformName} login credentials. They are stored encrypted
+              and only used by the ordering agent on your behalf.
             </DialogDescription>
           </DialogHeader>
 
-          <div className="flex flex-col gap-4 pt-2">
-            <div className="flex items-center gap-2">
-              <code className="flex-1 rounded-lg bg-muted px-3 py-2 text-xs font-mono break-all select-all">
-                {workerToken}
-              </code>
-              <Button variant="outline" size="sm" onClick={handleCopyToken} className="shrink-0">
-                {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+          <form onSubmit={handleConnectAccount} className="flex flex-col gap-3 pt-2">
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-xs text-muted-foreground">Email</Label>
+              <Input
+                type="email"
+                placeholder="you@example.com"
+                value={connectEmail}
+                onChange={(e) => setConnectEmail(e.target.value)}
+                required
+                autoComplete="email"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-xs text-muted-foreground">Password</Label>
+              <div className="relative">
+                <Input
+                  type={showConnectPassword ? "text" : "password"}
+                  placeholder="••••••••"
+                  value={connectPassword}
+                  onChange={(e) => setConnectPassword(e.target.value)}
+                  required
+                  autoComplete="current-password"
+                  className="pr-9"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 size-7"
+                  onClick={() => setShowConnectPassword((v) => !v)}
+                >
+                  {showConnectPassword ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
+                </Button>
+              </div>
+            </div>
+
+            {connectError && <p className="text-xs text-destructive">{connectError}</p>}
+
+            <div className="flex gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                className="flex-1"
+                disabled={connecting}
+                onClick={() => setShowConnectDialog(false)}
+              >
+                Cancel
+              </Button>
+              <Button type="submit" disabled={connecting} className="flex-1">
+                {connecting ? (
+                  <span className="flex items-center gap-2">
+                    <Loader2 className="size-3.5 animate-spin" />
+                    Saving…
+                  </span>
+                ) : (
+                  "Save"
+                )}
               </Button>
             </div>
-
-            <div className="flex flex-col gap-2">
-              <p className="text-xs font-medium text-muted-foreground">Add to agents/.env on your machine:</p>
-              <pre className="rounded-lg bg-muted px-3 py-2 text-xs font-mono overflow-x-auto whitespace-pre-wrap">{`WORKER_TOKEN=${workerToken ?? ""}
-RAILWAY_URL=${railwayUrl}`}</pre>
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <p className="text-xs font-medium text-muted-foreground">Then run the worker:</p>
-              <code className="rounded-lg bg-muted px-3 py-2 text-xs font-mono">
-                python agents/worker.py
-              </code>
-            </div>
-          </div>
+          </form>
         </DialogContent>
       </Dialog>
     </div>

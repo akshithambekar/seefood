@@ -31,7 +31,8 @@
       "WebFetch(domain:docs.railway.com)",
       "Bash(railway status:*)",
       "Bash(railway service:*)",
-      "Bash(railway:*)"
+      "Bash(railway:*)",
+      "Bash(DATABASE_URL=\"postgresql://postgres:fWvHHINOnxgUQiOtjpLZLvwdVqihJbRa@ballast.proxy.rlwy.net:48506/railway\" npx prisma:*)"
     ]
   }
 }
