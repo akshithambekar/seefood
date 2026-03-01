@@ -4,7 +4,7 @@ import path from "path"
 import { executeOrder, type OrderPayload } from "@/lib/order-execution"
 import type { OrderResult } from "@/lib/order-execution/types"
 
-function runPythonOrderAgent(order: OrderPayload, cardId: string): Promise<OrderResult> {
+function runPythonOrderAgent(order: OrderPayload): Promise<OrderResult> {
   return new Promise((resolve) => {
     const scriptPath = path.join(process.cwd(), "agents", "order_agent.py")
 
@@ -19,7 +19,6 @@ function runPythonOrderAgent(order: OrderPayload, cardId: string): Promise<Order
       "--platform", order.platform,
       "--restaurant", order.restaurant_name,
       "--address", order.delivery_address,
-      "--card-id", cardId,
       "--items", ...itemArgs,
     ]
 
@@ -28,6 +27,7 @@ function runPythonOrderAgent(order: OrderPayload, cardId: string): Promise<Order
       BROWSER_USE_API_KEY: process.env.BROWSER_USE_API_KEY ?? "",
       BROWSER_USE_MODEL: process.env.BROWSER_USE_MODEL ?? "bu-1-0",
       BROWSER_USE_PROFILE_ID: process.env.BROWSER_USE_PROFILE_ID ?? "",
+      VAULT_PASSPHRASE: process.env.VAULT_PASSPHRASE ?? "",
     }
 
     execFile("python3", args, { cwd: path.join(process.cwd(), "agents"), env, timeout: 300_000 }, (error, stdout, stderr) => {
@@ -73,9 +73,8 @@ export async function POST(request: Request) {
       )
     }
 
-    const agentCardId = process.env.AGENT_CARD_ID
-    if (agentCardId) {
-      const result = await runPythonOrderAgent(body, agentCardId)
+    if (process.env.VAULT_PASSPHRASE) {
+      const result = await runPythonOrderAgent(body)
       return NextResponse.json(result)
     }
 

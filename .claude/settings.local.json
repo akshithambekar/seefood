@@ -11,16 +11,19 @@
       "Bash(npm run:*)",
       "Bash(npx next:*)",
       "Bash(npm install:*)",
-      "Bash(ls -la /Users/akshithambekar/Documents/Code/seefood/agents/*.py | grep -v __pycache__2)",
-      "Bash(python3 -c \"import browser_use; print\\(browser_use.__file__\\)\")",
-      "Bash(python3 -c \"from browser_use_sdk.types.session_item_view import SessionItemView; import inspect; print\\(inspect.signature\\(SessionItemView.__init__\\)\\); print\\('\\\\\\\\n---\\\\\\\\n'\\); print\\([attr for attr in dir\\(SessionItemView\\) if not attr.startswith\\('_'\\)]\\)\" 2>/dev/null | head -50)",
-      "Bash(python3 -c \"from browser_use_sdk.types.session_item_view import SessionItemView; print\\(SessionItemView.model_fields.keys\\(\\)\\)\")",
-      "Bash(python3 -c \"from browser_use import BrowserSession; import inspect; sig = inspect.signature\\(BrowserSession.__init__\\); print\\('BrowserSession.__init__ signature:'\\); print\\(sig\\); print\\('\\\\n\\\\nParameters:'\\); for param_name, param in sig.parameters.items\\(\\): print\\(f'  {param_name}: {param.annotation if param.annotation != inspect.Parameter.empty else \\\\\"no annotation\\\\\"}'\\)\" 2>&1 | head -100)",
-      "Bash(python3 << 'ENDPYTHON'\nfrom browser_use import BrowserSession\nimport inspect\n\nsig = inspect.signature\\(BrowserSession.__init__\\)\nprint\\('BrowserSession.__init__ signature:'\\)\nprint\\(sig\\)\nprint\\('\\\\n\\\\nParameters:'\\)\nfor param_name, param in sig.parameters.items\\(\\):\n    annotation = param.annotation if param.annotation != inspect.Parameter.empty else \"no annotation\"\n    print\\(f'  {param_name}: {annotation}'\\)\nENDPYTHON)",
-      "Bash(cd /Users/akshithambekar/Documents/Code/seefood/agents && python3 -c \"import browser_use; import inspect, logging; bu_logger = logging.getLogger\\('browser_use'\\); print\\('logger:', bu_logger\\); print\\('handlers:', bu_logger.handlers\\)\")",
-      "Bash(python3 -c \"\nimport logging\nimport browser_use\nbu = logging.getLogger\\('browser_use'\\)\nprint\\('Level:', bu.level\\)\nprint\\('Handlers:', bu.handlers\\)\nprint\\('Propagate:', bu.propagate\\)\n# Check sub-loggers\nimport logging.manager\nmgr = logging.Logger.manager\nloggers = [name for name in mgr.loggerDict if name.startswith\\('browser_use'\\)]\nprint\\('Sub-loggers:', loggers[:20]\\)\n\")",
-      "Bash(python3 -c \"\nimport logging\nimport browser_use\n\n# Find browser_use source to understand log messages\nimport browser_use.agent.service as svc\nimport inspect, os\nprint\\(os.path.dirname\\(inspect.getfile\\(svc\\)\\)\\)\n\" 2>/dev/null)",
-      "Bash(cd /Users/akshithambekar/Documents/Code/seefood && npx tsc --noEmit 2>&1 | head -30)"
+      "Bash(xargs ls:*)",
+      "WebFetch(domain:docs.agentcard.dev)",
+      "WebFetch(domain:agentcard.dev)",
+      "WebFetch(domain:github.com)",
+      "WebFetch(domain:api.github.com)",
+      "WebFetch(domain:www.commandlayer.org)",
+      "WebFetch(domain:commandlayer.org)",
+      "WebFetch(domain:www.x402.org)",
+      "WebFetch(domain:docs.x402.org)",
+      "WebFetch(domain:402payment-test.com)",
+      "Bash(ls:*)",
+      "mcp__ide__getDiagnostics",
+      "Bash(python3:*)"
     ]
   }
 }
