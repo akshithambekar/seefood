@@ -4,7 +4,9 @@
       "WebFetch(domain:docs.browser-use.com)",
       "WebFetch(domain:docs.cloud.browser-use.com)",
       "WebFetch(domain:raw.githubusercontent.com)",
-      "Bash(python:*)"
+      "Bash(python:*)",
+      "WebSearch",
+      "WebFetch(domain:agentcard.sh)"
     ]
   }
 }
