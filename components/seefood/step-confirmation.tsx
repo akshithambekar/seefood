@@ -94,11 +94,7 @@ export function StepConfirmation({
         </div>
 
         <DialogFooter className="flex flex-col gap-2 pt-2 sm:flex-col">
-          <Button className="h-11 rounded-xl text-sm font-semibold w-full">
-            Track Order
-          </Button>
           <Button
-            variant="outline"
             onClick={onOrderAgain}
             className="h-11 rounded-xl text-sm font-semibold w-full"
           >

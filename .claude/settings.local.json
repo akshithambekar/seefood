@@ -7,7 +7,10 @@
       "Bash(python:*)",
       "WebSearch",
       "WebFetch(domain:agentcard.sh)",
-      "Bash(grep:*)"
+      "Bash(grep:*)",
+      "Bash(npm run:*)",
+      "Bash(npx next:*)",
+      "Bash(npm install:*)"
     ]
   }
 }

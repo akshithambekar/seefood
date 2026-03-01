@@ -13,7 +13,7 @@ import { StepConfirmation } from "@/components/seefood/step-confirmation"
 import type { FoodItem } from "@/lib/mock-data"
 import type { OrderResult } from "@/lib/order-execution/types"
 
-const TOTAL_STEPS = 6
+const TOTAL_STEPS = 5
 
 export default function Home() {
   const [step, setStep] = useState(0)
@@ -128,6 +128,7 @@ export default function Home() {
             location={location}
             onComplete={handleCheckoutComplete}
             onError={handleCheckoutError}
+            onBack={goBack}
           />
         )
       default:

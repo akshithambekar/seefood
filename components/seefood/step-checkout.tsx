@@ -16,9 +16,10 @@ interface StepCheckoutProps {
   location: string
   onComplete: (result: OrderResult) => void
   onError: (error: string) => void
+  onBack: () => void
 }
 
-export function StepCheckout({ item, tierIndex, location, onComplete, onError }: StepCheckoutProps) {
+export function StepCheckout({ item, tierIndex, location, onComplete, onError, onBack }: StepCheckoutProps) {
   const [currentStep, setCurrentStep] = useState(0)
   const [completedSteps, setCompletedSteps] = useState<number[]>([])
   const [orderError, setOrderError] = useState<string | null>(null)
@@ -144,7 +145,7 @@ export function StepCheckout({ item, tierIndex, location, onComplete, onError }:
             variant="outline"
             size="sm"
             className="w-fit"
-            onClick={() => window.location.reload()}
+            onClick={onBack}
           >
             Try Again
           </Button>
