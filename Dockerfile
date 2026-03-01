@@ -16,6 +16,7 @@ ARG IS_WORKER=false
 
 # Clerk publishable key must be inlined at Next.js build time
 ARG NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
+ENV NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=$NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY
 
 # Install Node deps (web service only)
 COPY package.json package-lock.json ./
