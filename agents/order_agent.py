@@ -1,12 +1,9 @@
 """
 Food Order Agent
 
-Receives a restaurant + item selection and a topped-up AgentCard ID, then
-launches a BrowserUse agent to place the order on the delivery platform
-using the AgentCard's virtual Visa at checkout.
-
-The AgentCard is assumed to already be funded by the time this agent runs.
-Funding (user card → AgentCard top-up) is handled upstream by the UI/backend.
+Receives a restaurant + item selection, fetches payment details from the
+local encrypted vault, then launches a BrowserUse agent to place the order
+on the delivery platform.
 
 USAGE (CLI)
 -----------
@@ -14,7 +11,6 @@ USAGE (CLI)
         --platform doordash \
         --restaurant "Sushi-San" \
         --address "123 Main St, Chicago, IL" \
-        --card-id agc_abc123 \
         --items "Dragon Roll:2" "Miso Soup:1:extra hot"
 
 USAGE (programmatic)
@@ -25,7 +21,6 @@ USAGE (programmatic)
         platform="doordash",
         restaurant_name="Sushi-San",
         delivery_address="123 Main St, Chicago, IL",
-        agent_card_id="agc_abc123",
         items=[
             OrderItem(name="Dragon Roll", quantity=2),
             OrderItem(name="Miso Soup", quantity=1, special_instructions="extra hot"),
@@ -36,13 +31,12 @@ USAGE (programmatic)
 
 import asyncio
 import json
-import re
-import subprocess
 from typing import Optional
 from dotenv import load_dotenv
 from pydantic import BaseModel
 from browser_use import Agent
 from auth.browser_factory import make_browser, make_llm
+from auth.card_vault import get_default_card, PlaintextCard
 
 load_dotenv()
 
@@ -61,17 +55,8 @@ class OrderRequest(BaseModel):
     platform: str           # "doordash" | "ubereats" | "grubhub"
     restaurant_name: str
     delivery_address: str
-    agent_card_id: str      # AgentCard ID — card must already be topped up
     items: list[OrderItem]
     tip_percentage: int = 15
-
-
-class AgentCardDetails(BaseModel):
-    card_number: str
-    cvv: str
-    exp_month: int
-    exp_year: int
-    last4: str
 
 
 class OrderResult(BaseModel):
@@ -83,112 +68,19 @@ class OrderResult(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# AgentCard CLI helper
+# Vault card helper
 # ---------------------------------------------------------------------------
 
-def fetch_agent_card(card_id: str) -> AgentCardDetails:
-    """
-    Retrieve full card details from the AgentCard CLI.
-    Runs: agent-cards cards details <card-id>
-    """
-    try:
-        result = subprocess.run(
-            ["agent-cards", "cards", "details", card_id, "--json"],
-            capture_output=True,
-            text=True,
-            timeout=15,
-        )
-        if result.returncode == 0 and result.stdout.strip():
-            return _parse_json_output(result.stdout)
-    except (subprocess.TimeoutExpired, FileNotFoundError):
-        pass
-
-    # fallback: plain-text output (no --json flag)
-    result = subprocess.run(
-        ["agent-cards", "cards", "details", card_id],
-        capture_output=True,
-        text=True,
-        timeout=15,
-    )
-
-    if result.returncode != 0:
+def _get_vault_card() -> PlaintextCard:
+    """Retrieve the default card from the local encrypted vault."""
+    card = get_default_card()
+    if not card:
         raise RuntimeError(
-            f"agent-cards CLI error for card {card_id}:\n{result.stderr.strip()}\n"
-            "Make sure agent-cards is installed (`npm install -g agent-cards`) "
-            "and you are logged in (`agent-cards login`)."
+            "No card found in vault. "
+            "Add a card via the SeeFood payment step or run: "
+            "python agents/auth/vault_api.py save"
         )
-
-    return _parse_text_output(result.stdout)
-
-
-def _parse_json_output(raw: str) -> AgentCardDetails:
-    data = json.loads(raw)
-    number = str(data.get("number") or data.get("card_number") or data.get("pan", ""))
-    cvv    = str(data.get("cvv") or data.get("cvc") or data.get("security_code", ""))
-    expiry = str(data.get("expiry") or data.get("exp") or data.get("expiration", ""))
-
-    exp_month, exp_year = _parse_expiry(expiry, data)
-
-    return AgentCardDetails(
-        card_number=number.replace(" ", ""),
-        cvv=cvv,
-        exp_month=exp_month,
-        exp_year=exp_year,
-        last4=number.replace(" ", "")[-4:],
-    )
-
-
-def _parse_text_output(raw: str) -> AgentCardDetails:
-    """
-    Parse plain-text CLI output by looking for labelled fields.
-    Handles common formats like:
-        Number : 4111 1111 1111 1234
-        CVV    : 123
-        Expiry : 08/2027
-    """
-    number = _extract(raw, r"(?:number|pan|card)[^\d]*(\d[\d\s]{14,18})", group=1)
-    cvv    = _extract(raw, r"(?:cvv|cvc|security)[^\d]*(\d{3,4})",         group=1)
-    expiry = _extract(raw, r"(?:expir\w*)[^\d]*(\d{1,2}[/\-]\d{2,4})",    group=1)
-
-    if not number or not cvv or not expiry:
-        raise RuntimeError(
-            f"Could not parse AgentCard details from CLI output.\n"
-            f"Raw output:\n{raw}\n"
-            "Check that `agent-cards cards details <id>` returns card number, CVV, and expiry."
-        )
-
-    exp_month, exp_year = _parse_expiry(expiry, {})
-    clean_number = number.replace(" ", "")
-
-    return AgentCardDetails(
-        card_number=clean_number,
-        cvv=cvv,
-        exp_month=exp_month,
-        exp_year=exp_year,
-        last4=clean_number[-4:],
-    )
-
-
-def _extract(text: str, pattern: str, group: int = 0) -> Optional[str]:
-    match = re.search(pattern, text, re.IGNORECASE)
-    return match.group(group).strip() if match else None
-
-
-def _parse_expiry(expiry_str: str, data: dict) -> tuple[int, int]:
-    """Parse MM/YY or MM/YYYY from string, or fall back to separate dict keys."""
-    if expiry_str:
-        parts = re.split(r"[/\-]", expiry_str.strip())
-        if len(parts) == 2:
-            month = int(parts[0])
-            year  = int(parts[1]) if len(parts[1]) == 4 else 2000 + int(parts[1])
-            return month, year
-
-    month = int(data.get("exp_month") or data.get("expiry_month") or 0)
-    year  = int(data.get("exp_year")  or data.get("expiry_year")  or 0)
-    if month and year:
-        return month, year
-
-    raise RuntimeError("Could not parse card expiry date from AgentCard response.")
+    return card
 
 
 # ---------------------------------------------------------------------------
@@ -212,7 +104,7 @@ def _format_items(items: list[OrderItem]) -> str:
     return "\n".join(lines)
 
 
-def _build_task(request: OrderRequest, card: AgentCardDetails) -> str:
+def _build_task(request: OrderRequest, card: PlaintextCard) -> str:
     platform_url = PLATFORM_URLS[request.platform]
     items_text   = _format_items(request.items)
 
@@ -229,13 +121,13 @@ def _build_task(request: OrderRequest, card: AgentCardDetails) -> str:
     Tip          : {request.tip_percentage}%
 
     === PAYMENT ===
-    Use the following virtual Visa card at checkout.
-    Enter these details exactly into the card payment form:
-      Card number  : {card.card_number}
-      Expiry       : {card.exp_month:02d}/{card.exp_year}
-      CVV          : {card.cvv}
-
-    If the platform offers saved cards, ignore them — always use this card.
+    First check if there is already a saved/default payment method on this account.
+    If a saved card exists: select it and proceed without entering new card details.
+    If no saved card: click "Add new card" or equivalent and enter:
+      Card number : {card.card_number}
+      Expiry      : {card.exp_month:02d}/{card.exp_year}
+      CVV         : {card.cvv}
+      Name        : {card.cardholder_name}
     Do NOT save this card to the account.
 
     === STEPS ===
@@ -249,8 +141,8 @@ def _build_task(request: OrderRequest, card: AgentCardDetails) -> str:
     4. Proceed to checkout.
     5. Confirm delivery address is "{request.delivery_address}". Set it if missing.
     6. Set tip to {request.tip_percentage}%.
-    7. At the payment step, choose "Add new card" or "Pay with card" and enter
-       the card details from the PAYMENT section above.
+    7. At the payment step, use a saved card if available, otherwise add the card
+       from the PAYMENT section above.
     8. Review the order summary (items, quantities, total).
     9. Click the final confirm / place order button.
     10. On the confirmation screen collect:
@@ -292,7 +184,7 @@ def _build_task(request: OrderRequest, card: AgentCardDetails) -> str:
 
 async def run_order_agent(request: OrderRequest) -> OrderResult:
     """
-    Place a food delivery order using a topped-up AgentCard virtual Visa.
+    Place a food delivery order using the card stored in the local vault.
     """
     if request.platform not in PLATFORM_URLS:
         return OrderResult(
@@ -302,11 +194,11 @@ async def run_order_agent(request: OrderRequest) -> OrderResult:
         )
 
     try:
-        card = fetch_agent_card(request.agent_card_id)
+        card = _get_vault_card()
     except Exception as exc:
-        return OrderResult(success=False, error=f"AgentCard error: {exc}")
+        return OrderResult(success=False, error=f"Vault error: {exc}")
 
-    print(f"[agentcard] Using virtual Visa ...{card.last4} "
+    print(f"[vault] Using card ...{card.last4} "
           f"(exp {card.exp_month:02d}/{card.exp_year})")
 
     browser = make_browser()
@@ -339,12 +231,10 @@ async def run_order_agent(request: OrderRequest) -> OrderResult:
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Place a food order using an AgentCard")
+    parser = argparse.ArgumentParser(description="Place a food order using the encrypted vault card")
     parser.add_argument("--platform",    required=True, choices=list(PLATFORM_URLS.keys()))
     parser.add_argument("--restaurant",  required=True, dest="restaurant_name")
     parser.add_argument("--address",     required=True, dest="delivery_address")
-    parser.add_argument("--card-id",     required=True, dest="agent_card_id",
-                        help="Topped-up AgentCard ID, e.g. agc_abc123")
     parser.add_argument("--items",       required=True, nargs="+",
                         help='"Name:Qty" or "Name:Qty:Instructions"')
     parser.add_argument("--tip",         type=int, default=15, dest="tip_percentage")
@@ -363,7 +253,6 @@ if __name__ == "__main__":
         platform=args.platform,
         restaurant_name=args.restaurant_name,
         delivery_address=args.delivery_address,
-        agent_card_id=args.agent_card_id,
         items=items,
         tip_percentage=args.tip_percentage,
     )))

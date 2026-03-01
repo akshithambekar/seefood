@@ -16,12 +16,13 @@ import { StepPreferences, defaultPreferences } from "@/components/seefood/step-p
 import type { Preferences } from "@/components/seefood/step-preferences"
 import { StepResults } from "@/components/seefood/step-results"
 import { StepDetail } from "@/components/seefood/step-detail"
+import { StepPayment } from "@/components/seefood/step-payment"
 import { StepCheckout } from "@/components/seefood/step-checkout"
 import { StepConfirmation } from "@/components/seefood/step-confirmation"
 import type { FoodItem } from "@/lib/mock-data"
 import type { OrderResult } from "@/lib/order-execution/types"
 
-const TOTAL_STEPS = 5
+const TOTAL_STEPS = 6
 
 export default function Home() {
   const [started, setStarted] = useState(false)
@@ -155,6 +156,17 @@ export default function Home() {
       case 5:
         if (!selectedItem) return null
         return (
+          <StepPayment
+            item={selectedItem}
+            tierIndex={selectedTierIndex}
+            location={location}
+            onNext={goForward}
+            onBack={goBack}
+          />
+        )
+      case 6:
+        if (!selectedItem) return null
+        return (
           <StepCheckout
             item={selectedItem}
             tierIndex={selectedTierIndex}
@@ -180,7 +192,7 @@ export default function Home() {
             SeeFood
           </button>
           <div className="flex items-center gap-3">
-            {step < 5 && (
+            {step < 6 && (
               <span className="text-xs text-muted-foreground">
                 AI-powered ordering
               </span>
@@ -198,7 +210,7 @@ export default function Home() {
           </div>
         </header>
 
-        {step < 5 && !showConfirmation && (
+        {step < 6 && !showConfirmation && (
           <StepIndicator currentStep={step} totalSteps={TOTAL_STEPS} />
         )}
 

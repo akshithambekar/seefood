@@ -354,9 +354,9 @@ export const savedAddresses: SavedAddress[] = [
 ]
 
 export const agentCheckoutSteps = [
-  "Creating virtual card via AgentCard...",
+  "Preparing your payment...",
   "Agent opening restaurant website...",
   "Adding items to cart...",
-  "Entering payment details...",
+  "Agent entering payment details...",
   "Confirming order...",
 ]

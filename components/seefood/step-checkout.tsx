@@ -157,7 +157,7 @@ export function StepCheckout({ item, tierIndex, location, onComplete, onError, o
           Powered by browser-use
         </Badge>
         <Badge variant="outline" className="text-xs font-normal gap-1.5">
-          Secured by AgentCard
+          Secured by encrypted vault
         </Badge>
       </div>
     </div>
