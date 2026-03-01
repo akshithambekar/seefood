@@ -48,6 +48,6 @@ export async function GET() {
 
   return NextResponse.json({
     orders,
-    cloudEnabled: process.env.NEXT_PUBLIC_CLOUD_AGENTS_ENABLED === "true",
+    executionMode: "local",
   })
 }

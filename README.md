@@ -32,6 +32,24 @@ pip install -r agents/requirements.txt
 
 Without these, the UI will fall back to mock data.
 
+## Local Ordering Worker
+
+Order execution is local-only: your machine runs the BrowserUse worker, and the
+delivery platform account must already have a saved payment method.
+
+1. Generate a worker token in the app (Payment step).
+2. Create `agents/.env` from the example and set:
+   - `WORKER_TOKEN=<token from UI>`
+   - `RAILWAY_URL=<your deployed app url>`
+   - `BROWSER_USE_API_KEY=<your browser-use key>`
+3. Start the worker:
+
+```bash
+python agents/worker.py
+```
+
+The app reports worker connectivity based on recent worker heartbeats.
+
 ## Learn More
 
 To learn more about Next.js, take a look at the following resources:

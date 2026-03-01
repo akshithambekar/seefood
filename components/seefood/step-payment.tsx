@@ -1,9 +1,8 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { CreditCard, CheckCircle, AlertTriangle, Eye, EyeOff, Loader2, X, Trash2 } from "lucide-react"
+import { CheckCircle, AlertTriangle, Eye, EyeOff, Loader2, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert"
@@ -24,24 +23,9 @@ interface StepPaymentProps {
   onBack: () => void
 }
 
-interface SavedCard {
-  hasCard: boolean
-  last4?: string
-  label?: string
-}
-
 interface AuthStatus {
   platform: string
   loggedIn: boolean
-  workerConnected?: boolean
-}
-
-type CardFormData = {
-  card_number: string
-  expiry: string
-  cvv: string
-  cardholder_name: string
-  billing_zip: string
 }
 
 const PLATFORM_NAMES: Record<string, string> = {
@@ -51,13 +35,8 @@ const PLATFORM_NAMES: Record<string, string> = {
 }
 
 export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepPaymentProps) {
-  const [savedCard, setSavedCard] = useState<SavedCard | null>(null)
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null)
   const [loading, setLoading] = useState(true)
-  const [showCardForm, setShowCardForm] = useState(false)
-  const [showCvv, setShowCvv] = useState(false)
-  const [cardError, setCardError] = useState<string | null>(null)
-  const [savingCard, setSavingCard] = useState(false)
 
   const [showConnectDialog, setShowConnectDialog] = useState(false)
   const [connectEmail, setConnectEmail] = useState("")
@@ -66,14 +45,6 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
   const [connectError, setConnectError] = useState<string | null>(null)
   const [connecting, setConnecting] = useState(false)
   const [disconnecting, setDisconnecting] = useState(false)
-
-  const [cardForm, setCardForm] = useState<CardFormData>({
-    card_number: "",
-    expiry: "",
-    cvv: "",
-    cardholder_name: "",
-    billing_zip: "",
-  })
 
   const platformName = PLATFORM_NAMES[item.platform] ?? item.platform
 
@@ -90,18 +61,9 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
   useEffect(() => {
     async function init() {
       setLoading(true)
-      const [cardRes, authRes] = await Promise.allSettled([
-        fetch("/api/card").then((r) => r.json()) as Promise<SavedCard>,
+      const [authRes] = await Promise.allSettled([
         fetch(`/api/auth/status?platform=${item.platform}`).then((r) => r.json()) as Promise<AuthStatus>,
       ])
-
-      if (cardRes.status === "fulfilled") {
-        setSavedCard(cardRes.value)
-        if (!cardRes.value.hasCard) setShowCardForm(true)
-      } else {
-        setSavedCard({ hasCard: false })
-        setShowCardForm(true)
-      }
 
       if (authRes.status === "fulfilled") {
         setAuthStatus(authRes.value)
@@ -125,86 +87,6 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
       // ignore storage errors
     }
   }, [item, tierIndex, location])
-
-  function formatCardNumber(raw: string) {
-    const digits = raw.replace(/\D/g, "").slice(0, 16)
-    return digits.replace(/(.{4})/g, "$1 ").trim()
-  }
-
-  function formatExpiry(raw: string) {
-    const digits = raw.replace(/\D/g, "").slice(0, 4)
-    if (digits.length > 2) return `${digits.slice(0, 2)}/${digits.slice(2)}`
-    return digits
-  }
-
-  function handleCardFormChange(field: keyof CardFormData, value: string) {
-    setCardForm((prev) => ({ ...prev, [field]: value }))
-  }
-
-  async function handleSaveCard(e: React.FormEvent) {
-    e.preventDefault()
-    setCardError(null)
-
-    const digits = cardForm.card_number.replace(/\s/g, "")
-    if (digits.length < 13) {
-      setCardError("Please enter a valid card number.")
-      return
-    }
-
-    const expiryParts = cardForm.expiry.split("/")
-    if (expiryParts.length !== 2) {
-      setCardError("Please enter expiry as MM/YY.")
-      return
-    }
-
-    const expMonth = parseInt(expiryParts[0], 10)
-    const expYearShort = parseInt(expiryParts[1], 10)
-    const expYear = expYearShort < 100 ? 2000 + expYearShort : expYearShort
-
-    if (!expMonth || expMonth < 1 || expMonth > 12) {
-      setCardError("Invalid expiry month.")
-      return
-    }
-
-    setSavingCard(true)
-    try {
-      const res = await fetch("/api/card", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          card_number: digits,
-          cvv: cardForm.cvv,
-          exp_month: expMonth,
-          exp_year: expYear,
-          cardholder_name: cardForm.cardholder_name,
-          billing_zip: cardForm.billing_zip,
-        }),
-      })
-      const data = (await res.json()) as { success: boolean; last4?: string; error?: string }
-      if (!data.success) {
-        setCardError(data.error ?? "Failed to save card.")
-        return
-      }
-      setSavedCard({ hasCard: true, last4: data.last4, label: `Card ${data.last4}` })
-      setShowCardForm(false)
-    } catch (err) {
-      setCardError(err instanceof Error ? err.message : "Network error")
-    } finally {
-      setSavingCard(false)
-    }
-  }
-
-  async function handleDeleteCard() {
-    if (!savedCard?.last4) return
-    await fetch("/api/card", {
-      method: "DELETE",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ last4: savedCard.last4 }),
-    })
-    setSavedCard({ hasCard: false })
-    setShowCardForm(true)
-    setCardForm({ card_number: "", expiry: "", cvv: "", cardholder_name: "", billing_zip: "" })
-  }
 
   async function handleConnectAccount(e: React.FormEvent) {
     e.preventDefault()
@@ -250,9 +132,8 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
     }
   }
 
-  const cardReady = savedCard?.hasCard && !showCardForm
   const authReady = authStatus?.loggedIn ?? false
-  const canContinue = cardReady && authReady
+  const canContinue = authReady
 
   if (loading) {
     return (
@@ -266,141 +147,11 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
   return (
     <div className="flex flex-col gap-6 py-6">
       <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-bold tracking-tight">Payment</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Account</h1>
         <p className="text-sm text-muted-foreground">
-          Your card is encrypted and stored securely in the cloud.
+          Orders run with a local BrowserUse agent and use your platform account saved payment method.
         </p>
       </div>
-
-      {savedCard?.hasCard && !showCardForm && (
-        <Card className="py-0 shadow-none">
-          <CardContent className="flex items-center justify-between p-4">
-            <div className="flex items-center gap-3">
-              <div className="flex size-9 items-center justify-center rounded-lg bg-foreground/5">
-                <CreditCard className="size-4 text-foreground" />
-              </div>
-              <div>
-                <p className="text-sm font-medium">{savedCard.label ?? `Card •••• ${savedCard.last4}`}</p>
-                <p className="text-xs text-muted-foreground">•••• •••• •••• {savedCard.last4}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-1">
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-xs text-muted-foreground"
-                onClick={() => setShowCardForm(true)}
-              >
-                Change
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-7 text-muted-foreground hover:text-destructive"
-                onClick={handleDeleteCard}
-              >
-                <X className="size-3.5" />
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {showCardForm && (
-        <form onSubmit={handleSaveCard} className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-xs text-muted-foreground">Card number</Label>
-            <Input
-              type="text"
-              inputMode="numeric"
-              placeholder="1234 5678 9012 3456"
-              value={cardForm.card_number}
-              onChange={(e) => handleCardFormChange("card_number", formatCardNumber(e.target.value))}
-              required
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-xs text-muted-foreground">Expiry (MM/YY)</Label>
-              <Input
-                type="text"
-                inputMode="numeric"
-                placeholder="MM/YY"
-                value={cardForm.expiry}
-                onChange={(e) => handleCardFormChange("expiry", formatExpiry(e.target.value))}
-                required
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label className="text-xs text-muted-foreground">CVV</Label>
-              <div className="relative">
-                <Input
-                  type={showCvv ? "text" : "password"}
-                  inputMode="numeric"
-                  placeholder="123"
-                  value={cardForm.cvv}
-                  onChange={(e) => handleCardFormChange("cvv", e.target.value.replace(/\D/g, "").slice(0, 4))}
-                  required
-                  className="pr-9"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="absolute right-1 top-1/2 -translate-y-1/2 size-7"
-                  onClick={() => setShowCvv((v) => !v)}
-                >
-                  {showCvv ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-xs text-muted-foreground">Cardholder name</Label>
-            <Input
-              type="text"
-              placeholder="Jane Smith"
-              value={cardForm.cardholder_name}
-              onChange={(e) => handleCardFormChange("cardholder_name", e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label className="text-xs text-muted-foreground">Billing ZIP</Label>
-            <Input
-              type="text"
-              inputMode="numeric"
-              placeholder="10001"
-              value={cardForm.billing_zip}
-              onChange={(e) => handleCardFormChange("billing_zip", e.target.value.replace(/\D/g, "").slice(0, 10))}
-              required
-            />
-          </div>
-
-          {cardError && <p className="text-xs text-destructive">{cardError}</p>}
-
-          <div className="flex gap-2">
-            {savedCard?.hasCard && (
-              <Button type="button" variant="outline" className="flex-1" onClick={() => setShowCardForm(false)}>
-                Cancel
-              </Button>
-            )}
-            <Button type="submit" disabled={savingCard} className="flex-1">
-              {savingCard ? (
-                <span className="flex items-center gap-2">
-                  <Loader2 className="size-3.5 animate-spin" />
-                  Saving…
-                </span>
-              ) : (
-                "Save card"
-              )}
-            </Button>
-          </div>
-        </form>
-      )}
 
       {authReady ? (
         <Alert className="border-green-500/30 bg-green-500/5">
@@ -455,9 +206,7 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
 
       {!canContinue && (
         <p className="text-center text-xs text-muted-foreground -mt-2">
-          {!cardReady
-            ? "Add a payment card to continue"
-            : `Connect your ${platformName} account to continue`}
+          {`Connect your ${platformName} account to continue`}
         </p>
       )}
 

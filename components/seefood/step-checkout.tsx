@@ -52,7 +52,7 @@ export function StepCheckout({ item, tierIndex, location, onComplete, onError, o
             estimated_price: tier.price,
             estimated_delivery_time: item.deliveryTime,
             delivery_address: location,
-            payment_method: "saved_card",
+            payment_method: "platform_saved_payment",
           }),
         })
 
@@ -246,7 +246,7 @@ export function StepCheckout({ item, tierIndex, location, onComplete, onError, o
           Powered by browser-use
         </Badge>
         <Badge variant="outline" className="text-xs font-normal gap-1.5">
-          Secured by encrypted vault
+          Uses platform saved payment
         </Badge>
       </div>
     </div>

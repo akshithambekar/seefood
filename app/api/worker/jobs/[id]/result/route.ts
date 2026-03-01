@@ -13,28 +13,18 @@ interface ResultBody {
   platforms_auth?: string[]
 }
 
-function isSystemWorker(authHeader: string | null): boolean {
-  const secret = process.env.WORKER_SECRET
-  return !!secret && authHeader === `Bearer ${secret}`
-}
-
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const authHeader = request.headers.get("Authorization")
 
-  let orderClerkId: string | undefined
-  let workerTokenId: number | undefined
-
-  if (!isSystemWorker(authHeader)) {
-    const workerToken = await verifyWorkerToken(authHeader)
-    if (!workerToken) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
-    }
-    orderClerkId = workerToken.clerkId
-    workerTokenId = workerToken.id
+  const workerToken = await verifyWorkerToken(authHeader)
+  if (!workerToken) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
   }
+  const orderClerkId = workerToken.clerkId
+  const workerTokenId = workerToken.id
 
   const { id } = await params
   const order = await prisma.order.findUnique({ where: { id } })
@@ -43,7 +33,7 @@ export async function POST(
     return NextResponse.json({ error: "Not found" }, { status: 404 })
   }
 
-  if (orderClerkId && order.clerkId !== orderClerkId) {
+  if (order.clerkId !== orderClerkId) {
     return NextResponse.json({ error: "Not found" }, { status: 404 })
   }
 
@@ -65,7 +55,7 @@ export async function POST(
   })
 
   // Update platforms auth list if provided (local worker only)
-  if (body.platforms_auth && workerTokenId) {
+  if (body.platforms_auth) {
     await prisma.workerToken.update({
       where: { id: workerTokenId },
       data: { platformsAuth: body.platforms_auth },

@@ -229,7 +229,7 @@ export function StepHome({
           Quick confirm
         </p>
 
-        <Card className="py-0 shadow-none overflow-hidden">
+        <Card className="py-0 shadow-none overflow-visible">
           <CardContent className="flex items-center justify-between p-4">
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary">

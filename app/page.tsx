@@ -12,7 +12,6 @@ import {
 import { Spinner } from "@/components/ui/spinner"
 import { StepLanding } from "@/components/seefood/step-landing"
 import { StepIndicator } from "@/components/seefood/step-indicator"
-import { StepHome } from "@/components/seefood/step-home"
 import { StepWelcome } from "@/components/seefood/step-welcome"
 import { StepLocation } from "@/components/seefood/step-location"
 import {
@@ -26,11 +25,8 @@ import { StepDetail } from "@/components/seefood/step-detail"
 import { StepPayment } from "@/components/seefood/step-payment"
 import { StepCheckout } from "@/components/seefood/step-checkout"
 import { StepConfirmation } from "@/components/seefood/step-confirmation"
-import { AgentMonitorModal } from "@/components/seefood/agent-monitor-modal"
 import type { FoodItem } from "@/lib/mock-data"
 import type { OrderResult } from "@/lib/order-execution/types"
-
-const CLOUD_AGENTS_ENABLED = process.env.NEXT_PUBLIC_CLOUD_AGENTS_ENABLED === "true"
 
 // ---------------------------------------------------------------------------
 // New user flow:      0 Welcome → 1 Location → 2 Preferences → 3 Results → 4 Detail → 5 Checkout
@@ -69,40 +65,24 @@ function buildPreferencesContent(prefs: Preferences): string {
   ].join("\n")
 }
 
-function parseLocationFromProfile(facts: string[]): string | null {
-  for (const fact of facts) {
-    const m = fact.match(
-      /(?:deliver(?:y|s?\s+to)|address)[:\s]+(.+)/i
-    )
-    if (m) {
-      const loc = m[1].trim()
-      if (loc.length > 3) return loc
-    }
-  }
-  return null
-}
 
 export default function Home() {
   const { isSignedIn, user } = useUser()
 
   const [started, setStarted] = useState(false)
   const [step, setStep] = useState(0)
-  const [isReturningUser, setIsReturningUser] = useState(false)
 
   const [query, setQuery] = useState("")
   const [selectedCategory, setSelectedCategory] = useState("")
   const [location, setLocation] = useState("")
   const [preferences, setPreferences] = useState<Preferences>(defaultPreferences)
-  const [savedPayment, setSavedPayment] = useState<string | null>(null)
 
   const [selectedItem, setSelectedItem] = useState<FoodItem | null>(null)
   const [selectedTierIndex, setSelectedTierIndex] = useState(0)
   const [showConfirmation, setShowConfirmation] = useState(false)
-  const [direction, setDirection] = useState<"forward" | "back">("forward")
   const [orderResult, setOrderResult] = useState<OrderResult | null>(null)
 
   const [searchCache, setSearchCache] = useState<{ items: FoodItem[]; usedLiveData: boolean } | null>(null)
-  const [agentMonitorOpen, setAgentMonitorOpen] = useState(false)
 
   const [memoryLoaded, setMemoryLoaded] = useState(false)
   const memoryFetched = useRef(false)
@@ -129,18 +109,9 @@ export default function Home() {
           ]
           if (allFacts.length === 0) return
 
-          setIsReturningUser(true)
-
           const parsed = parsePreferencesFromProfile(allFacts)
           if (parsed) setPreferences(parsed)
 
-          const loc = parseLocationFromProfile(allFacts)
-          if (loc) setLocation(loc)
-
-          const paymentFact = allFacts.find((f) =>
-            /payment|card|pay\s+with/i.test(f)
-          )
-          if (paymentFact) setSavedPayment(paymentFact)
         }
       )
       .catch((err) => console.error("[memory] load failed:", err))
@@ -149,12 +120,10 @@ export default function Home() {
 
   // ---- Navigation helpers ----
   const goForward = useCallback(() => {
-    setDirection("forward")
     setStep((s) => s + 1)
   }, [])
 
   const goBack = useCallback(() => {
-    setDirection("back")
     setStep((s) => s - 1)
   }, [])
 
@@ -173,16 +142,8 @@ export default function Home() {
     setSearchCache(null)
     setQuery("")
     setSelectedCategory("")
-    setDirection("back")
     setStep(0)
   }, [])
-
-  // ---- Auto-open agent monitor when entering checkout (cloud mode only) ----
-  // Checkout is step 3 for returning users, step 6 for new users
-  const isOnCheckout = isReturningUser ? step === 3 : step === 6
-  useEffect(() => {
-    if (CLOUD_AGENTS_ENABLED && isOnCheckout) setAgentMonitorOpen(true)
-  }, [isOnCheckout])
 
   // ---- Checkout complete → save order to memory ----
   const handleCheckoutComplete = useCallback(
@@ -202,14 +163,12 @@ export default function Home() {
           `Delivery time: ${result.estimated_delivery_minutes ?? selectedItem.deliveryTime} minutes`,
           `Delivery address: ${location}`,
           `Category: ${selectedItem.category}`,
-          `Payment method: Saved card`,
+          `Payment method: Platform saved payment`,
           result.order_id ? `Order ID: ${result.order_id}` : "",
         ]
           .filter(Boolean)
           .join("\n")
         saveMemory("order", content)
-
-        setIsReturningUser(true)
       }
     },
     [isSignedIn, selectedItem, selectedTierIndex, location]
@@ -217,7 +176,7 @@ export default function Home() {
 
   const handleCheckoutError = useCallback((_error: string) => {}, [])
 
-  // ---- Order Again → reset to home / landing ----
+  // ---- Order Again → reset to landing ----
   const handleOrderAgain = useCallback(() => {
     setSearchCache(null)
     setShowConfirmation(false)
@@ -227,12 +186,10 @@ export default function Home() {
     setSelectedCategory("")
     setSelectedItem(null)
     setSelectedTierIndex(0)
-    if (!isReturningUser) {
-      setStarted(false)
-      setLocation("")
-      setPreferences(defaultPreferences)
-    }
-  }, [isReturningUser])
+    setStarted(false)
+    setLocation("")
+    setPreferences(defaultPreferences)
+  }, [])
 
   // ---- Save helpers called at step transitions ----
   const saveLocationToMemory = useCallback(
@@ -309,82 +266,18 @@ export default function Home() {
             </SignedIn>
           </div>
         </header>
-        <StepLanding onStart={() => setStarted(true)} />
+        <StepLanding
+          onStart={() => setStarted(true)}
+        />
       </main>
     )
   }
 
   // --- Determine which step component to show ---
-  const checkoutStep = isReturningUser ? 3 : 5
+  const checkoutStep = 5
 
   const renderStep = () => {
-    if (isReturningUser) {
-      // Returning flow: 0 Home → 1 Results → 2 Detail → 3 Checkout
-      switch (step) {
-        case 0:
-          return (
-            <StepHome
-              userName={user?.firstName || ""}
-              query={query}
-              selectedCategory={selectedCategory}
-              location={location}
-              preferences={preferences}
-              savedPayment={savedPayment}
-              onQueryChange={setQuery}
-              onCategorySelect={setSelectedCategory}
-              onLocationChange={setLocation}
-              onPreferencesChange={setPreferences}
-              onContinue={() => {
-                saveLocationToMemory(location)
-                savePrefsToMemory(preferences)
-                goForward()
-              }}
-            />
-          )
-        case 1:
-          return (
-            <StepResults
-              query={query}
-              selectedCategory={selectedCategory}
-              location={location}
-              preferences={preferences}
-              onSelectItem={handleSelectItem}
-              onBack={goBack}
-              cachedResults={searchCache}
-              onCacheResults={setSearchCache}
-              onRetrySearch={handleRetrySearch}
-            />
-          )
-        case 2:
-          if (!selectedItem) return null
-          return (
-            <StepDetail
-              item={selectedItem}
-              selectedTierIndex={selectedTierIndex}
-              onSelectTier={setSelectedTierIndex}
-              onOrder={goForward}
-              onBack={goBack}
-              preferences={preferences}
-            />
-          )
-        case 3:
-          if (!selectedItem) return null
-          return (
-            <StepCheckout
-              item={selectedItem}
-              tierIndex={selectedTierIndex}
-              location={location}
-              onComplete={handleCheckoutComplete}
-              onError={handleCheckoutError}
-              onBack={goBack}
-            />
-          )
-        default:
-          return null
-      }
-    }
-
-    // New-user flow: 0 Welcome → 1 Location → 2 Preferences → 3 Results → 4 Detail → 5 Checkout
+    // Flow: 0 Welcome → 1 Location → 2 Preferences → 3 Results → 4 Detail → 5 Checkout
     switch (step) {
       case 0:
         return (
@@ -490,19 +383,6 @@ export default function Home() {
                 AI-powered ordering
               </span>
             )}
-            {CLOUD_AGENTS_ENABLED && isSignedIn && !agentMonitorOpen && (
-              <button
-                onClick={() => setAgentMonitorOpen(true)}
-                className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-                title="View active agents"
-              >
-                <span className="relative flex size-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full size-2 bg-green-500" />
-                </span>
-                Agents
-              </button>
-            )}
             <SignedIn>
               <UserButton />
             </SignedIn>
@@ -516,17 +396,13 @@ export default function Home() {
           </div>
         </header>
 
-        {!isReturningUser && step < 5 && !showConfirmation && (
+        {step < 5 && !showConfirmation && (
           <StepIndicator currentStep={step} totalSteps={ONBOARDING_STEPS} />
         )}
 
         <div
-          key={`${isReturningUser ? "r" : "n"}-${step}`}
-          className={`flex-1 animate-in duration-300 ${
-            direction === "forward"
-              ? "fade-in-0 slide-in-from-right-4"
-              : "fade-in-0 slide-in-from-left-4"
-          }`}
+          key={step}
+          className="flex-1 min-h-0 flex flex-col animate-in fade-in-0 duration-200"
         >
           {renderStep()}
         </div>
@@ -539,16 +415,6 @@ export default function Home() {
           tierPrice={selectedItem.costTiers[selectedTierIndex].price}
           orderResult={orderResult}
           onOrderAgain={handleOrderAgain}
-        />
-      )}
-
-      {CLOUD_AGENTS_ENABLED && isSignedIn && (
-        <AgentMonitorModal
-          open={agentMonitorOpen}
-          onClose={() => setAgentMonitorOpen(false)}
-          onActiveChange={(hasActive) => {
-            if (hasActive) setAgentMonitorOpen(true)
-          }}
         />
       )}
     </main>

@@ -1,9 +1,9 @@
 """
 Food Order Agent
 
-Receives a restaurant + item selection, fetches payment details from the
-local encrypted vault, then launches a BrowserUse agent to place the order
-on the delivery platform.
+Receives a restaurant + item selection, then launches a BrowserUse agent
+to place the order on the delivery platform using the account's saved
+payment method.
 
 USAGE (CLI)
 -----------
@@ -36,7 +36,6 @@ from dotenv import load_dotenv
 from pydantic import BaseModel
 from browser_use import Agent
 from auth.browser_factory import make_browser_profile, make_llm
-from auth.card_vault import get_default_card, PlaintextCard
 
 load_dotenv()
 
@@ -68,22 +67,6 @@ class OrderResult(BaseModel):
 
 
 # ---------------------------------------------------------------------------
-# Vault card helper
-# ---------------------------------------------------------------------------
-
-def _get_vault_card() -> PlaintextCard:
-    """Retrieve the default card from the local encrypted vault."""
-    card = get_default_card()
-    if not card:
-        raise RuntimeError(
-            "No card found in vault. "
-            "Add a card via the SeeFood payment step or run: "
-            "python agents/auth/vault_api.py save"
-        )
-    return card
-
-
-# ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
 
@@ -104,7 +87,7 @@ def _format_items(items: list[OrderItem]) -> str:
     return "\n".join(lines)
 
 
-def _build_task(request: OrderRequest, card: PlaintextCard) -> str:
+def _build_task(request: OrderRequest) -> str:
     platform_url = PLATFORM_URLS[request.platform]
     items_text   = _format_items(request.items)
 
@@ -121,14 +104,9 @@ def _build_task(request: OrderRequest, card: PlaintextCard) -> str:
     Tip          : {request.tip_percentage}%
 
     === PAYMENT ===
-    First check if there is already a saved/default payment method on this account.
-    If a saved card exists: select it and proceed without entering new card details.
-    If no saved card: click "Add new card" or equivalent and enter:
-      Card number : {card.card_number}
-      Expiry      : {card.exp_month:02d}/{card.exp_year}
-      CVV         : {card.cvv}
-      Name        : {card.cardholder_name}
-    Do NOT save this card to the account.
+    Use the account's existing saved/default payment method.
+    Do NOT enter new card details manually.
+    If no saved payment method is available, STOP and report a clear error.
 
     === STEPS ===
     1. Go to {platform_url} and search for "{request.restaurant_name}".
@@ -141,8 +119,7 @@ def _build_task(request: OrderRequest, card: PlaintextCard) -> str:
     4. Proceed to checkout.
     5. Confirm delivery address is "{request.delivery_address}". Set it if missing.
     6. Set tip to {request.tip_percentage}%.
-    7. At the payment step, use a saved card if available, otherwise add the card
-       from the PAYMENT section above.
+    7. At the payment step, select the saved/default payment method.
     8. Review the order summary (items, quantities, total).
     9. Click the final confirm / place order button.
     10. On the confirmation screen collect:
@@ -151,12 +128,14 @@ def _build_task(request: OrderRequest, card: PlaintextCard) -> str:
         - Total amount charged (including fees and tip)
 
     === RULES ===
+    - Do NOT type or output any stored memory, profile, or preference data into input fields.
+      Use ONLY the values in ORDER DETAILS above (delivery address, restaurant name, items).
     - Do NOT change the delivery address.
     - Do NOT add unlisted items.
     - Do NOT apply promo codes.
     - If the restaurant is not found: STOP and report error.
     - If any item is unavailable: STOP and report which item.
-    - If the card is declined: STOP and report the exact error shown.
+    - If the saved payment method is missing or declined: STOP and report the exact error shown.
 
     Return JSON:
     {{
@@ -178,13 +157,40 @@ def _build_task(request: OrderRequest, card: PlaintextCard) -> str:
     """
 
 
+def _build_task_with_login(
+    request: OrderRequest,
+    platform: str,
+    platform_credentials: Optional[dict[str, str]] = None,
+) -> str:
+    """Prepend login instructions when credentials are available."""
+    base_task = _build_task(request)
+    if not platform_credentials:
+        return base_task
+
+    platform_url = PLATFORM_URLS.get(platform, "")
+    login_block = f"""
+=== STEP 0: LOGIN ===
+Before placing the order, log into {platform_url}:
+  Email    : {platform_credentials['email']}
+  Password : {platform_credentials['password']}
+Complete any CAPTCHA or verification prompts before proceeding.
+Once logged in successfully, continue with the order steps below.
+
+"""
+    lines = base_task.split("\n", 1)
+    return lines[0] + "\n" + login_block + (lines[1] if len(lines) > 1 else "")
+
+
 # ---------------------------------------------------------------------------
 # Main agent
 # ---------------------------------------------------------------------------
 
-async def run_order_agent(request: OrderRequest) -> OrderResult:
+async def run_order_agent(
+    request: OrderRequest,
+    platform_credentials: Optional[dict[str, str]] = None,
+) -> OrderResult:
     """
-    Place a food delivery order using the card stored in the local vault.
+    Place a food delivery order using the platform's saved payment method.
     """
     if request.platform not in PLATFORM_URLS:
         return OrderResult(
@@ -193,19 +199,11 @@ async def run_order_agent(request: OrderRequest) -> OrderResult:
                   f"Choose from: {list(PLATFORM_URLS.keys())}",
         )
 
-    try:
-        card = _get_vault_card()
-    except Exception as exc:
-        return OrderResult(success=False, error=f"Vault error: {exc}")
-
-    print(f"[vault] Using card ...{card.last4} "
-          f"(exp {card.exp_month:02d}/{card.exp_year})")
-
     profile = make_browser_profile()
     llm = make_llm()
 
     agent = Agent(
-        task=_build_task(request, card),
+        task=_build_task_with_login(request, request.platform, platform_credentials),
         llm=llm,
         browser_profile=profile,
         output_model_schema=OrderResult,
@@ -230,7 +228,7 @@ async def run_order_agent(request: OrderRequest) -> OrderResult:
 if __name__ == "__main__":
     import argparse
 
-    parser = argparse.ArgumentParser(description="Place a food order using the encrypted vault card")
+    parser = argparse.ArgumentParser(description="Place a food order using a saved platform payment method")
     parser.add_argument("--platform",    required=True, choices=list(PLATFORM_URLS.keys()))
     parser.add_argument("--restaurant",  required=True, dest="restaurant_name")
     parser.add_argument("--address",     required=True, dest="delivery_address")

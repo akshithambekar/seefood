@@ -34,7 +34,7 @@ agents/
 ├── google_restaurants_agent.py  # Scrape Google Search / Maps
 ├── yelp_agent.py                # Scrape Yelp
 ├── general_agent.py             # Multi-source research (TripAdvisor, Eater, Reddit, etc.)
-├── order_agent.py               # Place a food order using an AgentCard virtual Visa
+├── order_agent.py               # Place a food order using saved platform payment
 ├── run_all_agents.py            # Orchestrator — runs scraper agents in parallel
 ├── schema.py                    # Shared Pydantic output models
 ├── requirements.txt
@@ -42,10 +42,8 @@ agents/
 └── auth/
     ├── browser_factory.py       # make_browser() + make_llm() used by all agents
     ├── setup_auth.py            # One-time cloud auth setup (saves login state)
-    ├── card_vault.py            # Encrypted local card storage (Fernet/PBKDF2)
-    ├── save_card.py             # CLI to manage the card vault
     ├── auth_state.json          # Generated — gitignored
-    └── card_vault.json          # Generated — gitignored
+    └── ...                      # Other auth helpers
 ```
 
 ---
@@ -62,16 +60,9 @@ Installs:
 - `browser-use` — browser automation framework + `ChatBrowserUse`
 - `browser-use-sdk` — BrowserUse cloud SDK (used by auth setup)
 - `python-dotenv` — reads `.env`
-- `cryptography` — encrypts the local card vault
+- `cryptography` — used by auth helpers
 
-### 2. Install the AgentCard CLI (for order agent)
-
-```bash
-npm install -g agent-cards
-agent-cards login
-```
-
-### 3. Create your `.env` file
+### 2. Create your `.env` file
 
 ```bash
 cp agents/.env.example agents/.env
@@ -89,8 +80,11 @@ BROWSER_USE_PROFILE_ID=
 # Model selection (see "Changing the Model" below)
 BROWSER_USE_MODEL=bu-1-0
 
-# Required for the card vault (choose any strong passphrase)
-VAULT_PASSPHRASE=choose_a_strong_passphrase_here
+# Local order worker auth token from SeeFood UI
+WORKER_TOKEN=
+
+# Backend URL to poll for jobs
+RAILWAY_URL=https://your-app.up.railway.app
 ```
 
 `.env*` is covered by the root `.gitignore` — it will never be committed.
@@ -250,20 +244,19 @@ Fields not available on a given platform are `null` — keys are always present.
 
 ## Order Agent
 
-Places a real food order on a delivery platform using a topped-up [AgentCard](https://agentcard.sh) virtual Visa.
+Places a real food order on a delivery platform using the account's saved/default payment method.
 
-### Payment flow
+### Local execution flow
 
 ```
-User enters card on UI
-    → UI backend tops up an AgentCard  (agent-cards cards create --amount 50)
-    → UI backend gets back an AgentCard ID (agc_xxxx)
-    → UI calls order_agent with that ID
+User places order in UI
+    → UI creates pending order
+    → local worker (WORKER_TOKEN) claims order
 
 order_agent.py
-    → agent-cards cards details agc_xxxx   (subprocess call to CLI)
-    → gets virtual Visa number, CVV, expiry
-    → BrowserUse agent navigates to platform, builds cart, enters card at checkout
+    → BrowserUse agent navigates to platform
+    → logs in (if credentials are provided)
+    → uses saved payment method already on file
     → returns OrderResult JSON
 ```
 
@@ -274,7 +267,6 @@ python agents/order_agent.py \
   --platform doordash \
   --restaurant "Sushi-San" \
   --address "123 Main St, Chicago, IL" \
-  --card-id agc_abc123 \
   --items "Dragon Roll:2" "Miso Soup:1:extra hot" \
   --tip 18
 ```
@@ -286,7 +278,6 @@ Item format: `"Name:Quantity"` or `"Name:Quantity:Special instructions"`
 | `--platform` | yes | `doordash`, `ubereats`, or `grubhub` |
 | `--restaurant` | yes | Exact restaurant name to find |
 | `--address` | yes | Delivery address |
-| `--card-id` | yes | Topped-up AgentCard ID |
 | `--items` | yes | One or more items |
 | `--tip` | no (default 15) | Tip percentage |
 
@@ -312,7 +303,6 @@ result = asyncio.run(run_order_agent(OrderRequest(
     platform="doordash",
     restaurant_name="Sushi-San",
     delivery_address="123 Main St, Chicago, IL",
-    agent_card_id="agc_abc123",
     items=[
         OrderItem(name="Dragon Roll", quantity=2),
         OrderItem(name="Miso Soup", quantity=1, special_instructions="extra hot"),
@@ -324,22 +314,15 @@ print(result.model_dump_json(indent=2))
 
 ---
 
-## Local Card Vault (Fallback)
+## Local Worker
 
-A Fernet-encrypted local vault (`auth/card_vault.json`) stores card details for use cases where AgentCard isn't available. Card numbers and CVVs are encrypted using a key derived from `VAULT_PASSPHRASE` via PBKDF2-SHA256 (480k iterations).
+Start the local worker to process your own jobs:
 
 ```bash
-# Add a card (card number and CVV entered via hidden prompt)
-python agents/auth/save_card.py add
-
-# List stored cards (label + last4 only — no sensitive data shown)
-python agents/auth/save_card.py list
-
-# Delete a card
-python agents/auth/save_card.py delete --last4 4242
+python agents/worker.py
 ```
 
-`card_vault.json` is gitignored and never committed.
+The worker authenticates with `WORKER_TOKEN`, polls `/api/worker/jobs`, and reports status/logs/results back to the web app.
 
 ---
 
@@ -360,7 +343,6 @@ result = asyncio.run(run_order_agent(OrderRequest(
     platform="doordash",
     restaurant_name="Sushi-San",
     delivery_address="123 Main St, Brooklyn, NY",
-    agent_card_id="agc_abc123",
     items=[OrderItem(name="Dragon Roll", quantity=2)],
 )))
 ```
@@ -382,5 +364,5 @@ browser = make_browser(headless=True)
 - **Auth sessions** are stored in `auth/auth_state.json` (gitignored). Re-run `setup_auth.py` when sessions expire.
 - **Parallel scraping** — `run_all_agents.py` runs platforms concurrently via `asyncio.gather`. Each opens its own browser instance.
 - **Model swaps** — all agents share `make_llm()` from `browser_factory.py`. One env var change affects everything.
-- **AgentCard** — the virtual Visa is single-use by default and capped to the amount loaded, so the agent cannot overspend.
+- **Payment** — agents use the platform's saved payment method already on the account.
 - **Site changes** — BrowserUse agents are resilient to minor UI changes since the LLM reads the page visually. Major redesigns may require task prompt updates.

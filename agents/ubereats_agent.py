@@ -8,14 +8,10 @@ import json
 from dotenv import load_dotenv
 from browser_use import Agent
 from auth.browser_factory import make_browser_profile, make_llm
+from prompts import SPEED_PROMPT, NO_MEMORY_OUTPUT
 from schema import PlatformResults
 
 load_dotenv()
-
-SPEED_PROMPT = (
-    "Be extremely concise. Get to the goal as fast as possible. "
-    "Use multi-action sequences whenever possible to reduce steps."
-)
 
 
 
@@ -107,7 +103,7 @@ async def run_ubereats_agent(
         llm=llm,
         browser_profile=browser_profile,
         flash_mode=True,
-        extend_system_message=SPEED_PROMPT,
+        extend_system_message=f"{SPEED_PROMPT} {NO_MEMORY_OUTPUT}",
         output_model_schema=PlatformResults,
         max_failures=3,
     )

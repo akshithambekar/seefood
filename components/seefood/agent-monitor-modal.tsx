@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, useState, useCallback } from "react"
-import { Bot, X, ChevronDown, Loader2, Clock, CheckCircle2, AlertCircle } from "lucide-react"
+import { Bot, X, Loader2, Clock, CheckCircle2, AlertCircle } from "lucide-react"
 import type { ActiveOrder } from "@/app/api/worker/active/route"
 
 const PLATFORM_LABELS: Record<string, string> = {
@@ -41,7 +41,6 @@ interface Props {
 
 export function AgentMonitorModal({ open, onClose, onActiveChange }: Props) {
   const [orders, setOrders] = useState<ActiveOrder[]>([])
-  const [cloudEnabled, setCloudEnabled] = useState(false)
   const [lastPoll, setLastPoll] = useState<Date | null>(null)
   const prevHasActive = useRef(false)
   useElapsedTick(open)
@@ -50,9 +49,8 @@ export function AgentMonitorModal({ open, onClose, onActiveChange }: Props) {
     try {
       const res = await fetch("/api/worker/active")
       if (!res.ok) return
-      const data = await res.json() as { orders: ActiveOrder[]; cloudEnabled: boolean }
+      const data = await res.json() as { orders: ActiveOrder[]; executionMode: "local" }
       setOrders(data.orders)
-      setCloudEnabled(data.cloudEnabled)
       setLastPoll(new Date())
 
       const hasActive = data.orders.length > 0
@@ -108,14 +106,9 @@ export function AgentMonitorModal({ open, onClose, onActiveChange }: Props) {
               Active Agents
             </span>
             <span
-              className={`
-                text-[10px] font-medium px-1.5 py-0.5 rounded-full
-                ${cloudEnabled
-                  ? "bg-green-500/15 text-green-600 dark:text-green-400"
-                  : "bg-yellow-500/15 text-yellow-600 dark:text-yellow-400"}
-              `}
+              className="text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-yellow-500/15 text-yellow-600 dark:text-yellow-400"
             >
-              {cloudEnabled ? "☁ cloud" : "💻 local"}
+              💻 local
             </span>
           </div>
           <button
@@ -128,7 +121,7 @@ export function AgentMonitorModal({ open, onClose, onActiveChange }: Props) {
         </div>
 
         {/* ── Body ── */}
-        <div className="flex-1 overflow-y-auto max-h-[32rem] p-3 flex flex-col gap-2">
+        <div className="flex-1 overflow-y-auto max-h-128 p-3 flex flex-col gap-2">
           {orders.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-8 gap-2 text-muted-foreground">
               <CheckCircle2 className="size-6 opacity-40" />
