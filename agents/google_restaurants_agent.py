@@ -6,9 +6,9 @@ Scrapes restaurant listings from Google Search / Google Maps without requiring a
 import asyncio
 import json
 from dotenv import load_dotenv
-from browser_use import Agent, ChatBrowserUse
+from browser_use import Agent
+from auth.browser_factory import make_browser, make_llm
 from schema import PlatformResults
-from auth.browser_factory import make_browser
 
 load_dotenv()
 
@@ -19,7 +19,7 @@ async def run_google_restaurants_agent(
     max_results: int = 5,
 ) -> PlatformResults:
     browser = make_browser()  # loads auth_state.json if present
-    llm = ChatBrowserUse()             # uses BROWSER_USE_API_KEY from .env
+    llm = make_llm()
 
     task = f"""
     Open https://www.google.com and search for "{cuisine} restaurants in {location}".

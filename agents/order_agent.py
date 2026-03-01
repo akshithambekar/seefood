@@ -41,8 +41,8 @@ import subprocess
 from typing import Optional
 from dotenv import load_dotenv
 from pydantic import BaseModel
-from browser_use import Agent, ChatBrowserUse
-from auth.browser_factory import make_browser
+from browser_use import Agent
+from auth.browser_factory import make_browser, make_llm
 
 load_dotenv()
 
@@ -310,7 +310,7 @@ async def run_order_agent(request: OrderRequest) -> OrderResult:
           f"(exp {card.exp_month:02d}/{card.exp_year})")
 
     browser = make_browser()
-    llm     = ChatBrowserUse()
+    llm = make_llm()
 
     agent = Agent(
         task=_build_task(request, card),

@@ -6,7 +6,8 @@
       "WebFetch(domain:raw.githubusercontent.com)",
       "Bash(python:*)",
       "WebSearch",
-      "WebFetch(domain:agentcard.sh)"
+      "WebFetch(domain:agentcard.sh)",
+      "Bash(grep:*)"
     ]
   }
 }

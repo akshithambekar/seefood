@@ -11,7 +11,8 @@ import json
 import os
 from typing import Literal
 
-from browser_use import Agent, Browser, ChatBrowserUse
+from browser_use import Agent, Browser
+from auth.browser_factory import make_browser, make_llm
 from dotenv import load_dotenv
 from pydantic import BaseModel, Field, ValidationError
 
@@ -149,7 +150,7 @@ async def run_order_execution_agent(
 
     try:
         browser = Browser(headless=False)
-        llm = ChatBrowserUse()
+        llm = make_llm()
         agent = Agent(
             task=_build_order_prompt(normalized_order, credentials),
             llm=llm,
