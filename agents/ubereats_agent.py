@@ -7,10 +7,44 @@ import asyncio
 import json
 from dotenv import load_dotenv
 from browser_use import Agent
-from auth.browser_factory import make_browser, make_llm
+from auth.browser_factory import make_browser_profile, make_llm
 from schema import PlatformResults
 
 load_dotenv()
+
+SPEED_PROMPT = (
+    "Be extremely concise. Get to the goal as fast as possible. "
+    "Use multi-action sequences whenever possible to reduce steps."
+)
+
+
+
+def _extract_results(history, platform: str) -> PlatformResults:
+    structured = getattr(history, "structured_output", None)
+    if structured is not None:
+        if isinstance(structured, PlatformResults):
+            return structured
+        return PlatformResults.model_validate(structured)
+
+    raw = history.final_result()
+    if raw:
+        return PlatformResults.model_validate_json(raw)
+
+    has_errors = False
+    steps = "unknown"
+    try:
+        has_errors = bool(history.has_errors())
+    except Exception:
+        pass
+    try:
+        steps = str(history.number_of_steps())
+    except Exception:
+        pass
+
+    raise RuntimeError(
+        f"{platform} agent returned no structured output "
+        f"(structured_output and final_result were empty; steps={steps}; has_errors={has_errors})."
+    )
 
 
 async def run_ubereats_agent(
@@ -18,7 +52,7 @@ async def run_ubereats_agent(
     cuisine: str = "pizza",
     max_results: int = 2,
 ) -> PlatformResults:
-    browser = make_browser()  # loads auth_state.json if present
+    browser_profile = make_browser_profile()
     llm = make_llm()
 
     task = f"""
@@ -70,17 +104,15 @@ async def run_ubereats_agent(
     agent = Agent(
         task=task,
         llm=llm,
-        browser=browser,
+        browser_profile=browser_profile,
+        flash_mode=True,
+        extend_system_message=SPEED_PROMPT,
         output_model_schema=PlatformResults,
     )
 
     history = await agent.run()
-    await browser.stop()
 
-    raw = history.final_result()
-    return PlatformResults.model_validate_json(raw) if raw else PlatformResults(
-        platform="ubereats", location=location, cuisine_searched=cuisine, restaurants=[]
-    )
+    return _extract_results(history, "ubereats")
 
 
 if __name__ == "__main__":

@@ -10,21 +10,25 @@ BrowserUse credits (uses BROWSER_USE_API_KEY):
   bu-1-0            fast, cost-effective (default)
   bu-2-0            premium
 
+Groq (uses GROQ_API_KEY):
+  meta-llama/llama-4-maverick-17b-128e-instruct   fast, free tier available
+
 Other providers (requires their own API key in .env):
   claude-sonnet-4-6         → set ANTHROPIC_API_KEY, pip install langchain-anthropic
   gpt-4o                    → set OPENAI_API_KEY,    pip install langchain-openai
-  gemini-flash-latest       → set GOOGLE_API_KEY,    pip install langchain-google-genai
+  gemini-flash-lite-latest  → set GOOGLE_API_KEY
 """
 
 import os
 from pathlib import Path
-from browser_use import Browser, ChatBrowserUse
+from browser_use import BrowserProfile, ChatBrowserUse, ChatGroq, ChatGoogle
 
 AUTH_STATE_PATH = Path(__file__).parent / "auth_state.json"
 
 _ANTHROPIC_MODELS = {"claude"}
 _OPENAI_MODELS    = {"gpt", "o1", "o3"}
 _GOOGLE_MODELS    = {"gemini"}
+_GROQ_MODELS      = {"meta-llama", "mixtral", "llama"}
 
 
 def make_llm():
@@ -38,6 +42,10 @@ def make_llm():
         print(f"[model] ChatBrowserUse — {model}")
         return ChatBrowserUse(model=model)
 
+    if any(model.startswith(prefix) for prefix in _GROQ_MODELS):
+        print(f"[model] Groq — {model}")
+        return ChatGroq(model=model, temperature=0.0)
+
     if any(model.startswith(prefix) for prefix in _ANTHROPIC_MODELS):
         from langchain_anthropic import ChatAnthropic
         print(f"[model] Anthropic — {model}")
@@ -49,27 +57,28 @@ def make_llm():
         return ChatOpenAI(model=model)
 
     if any(model.startswith(prefix) for prefix in _GOOGLE_MODELS):
-        from langchain_google_genai import ChatGoogleGenerativeAI
         print(f"[model] Google — {model}")
-        return ChatGoogleGenerativeAI(model=model)
+        return ChatGoogle(model=model)
 
     # unknown — try passing straight to ChatBrowserUse and let it error clearly
     print(f"[model] Unknown model '{model}' — passing to ChatBrowserUse")
     return ChatBrowserUse(model=model)
 
 
-def make_browser(headless: bool = False) -> Browser:
+def make_browser_profile() -> BrowserProfile:
     """
-    Return a Browser configured with saved auth state when available.
-
-    Args:
-        headless: Run without a visible window. Default False for local runs.
-                  Set True for server/CI environments.
+    Return a BrowserProfile configured with speed settings and saved auth state
+    when available.
     """
+    kwargs = dict(
+        minimum_wait_page_load_time=2,
+        wait_between_actions=0.1,
+        headless=False,
+    )
     if AUTH_STATE_PATH.exists():
         print(f"[auth] Loading session from {AUTH_STATE_PATH}")
-        return Browser(headless=headless, storage_state=str(AUTH_STATE_PATH))
-
-    print("[auth] No auth_state.json found — running as guest.")
-    print("[auth] Run agents/auth/setup_auth.py to enable authenticated sessions.")
-    return Browser(headless=headless)
+        kwargs["storage_state"] = str(AUTH_STATE_PATH)
+    else:
+        print("[auth] No auth_state.json found — running as guest.")
+        print("[auth] Run agents/auth/setup_auth.py to enable authenticated sessions.")
+    return BrowserProfile(**kwargs)
