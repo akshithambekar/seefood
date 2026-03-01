@@ -19,11 +19,15 @@ interface StepCheckoutProps {
   onBack: () => void
 }
 
+const POLL_INTERVAL_MS = 3_000
+const TIMEOUT_MS = 10 * 60 * 1_000
+
 export function StepCheckout({ item, tierIndex, location, onComplete, onError, onBack }: StepCheckoutProps) {
   const [currentStep, setCurrentStep] = useState(0)
   const [completedSteps, setCompletedSteps] = useState<number[]>([])
   const [orderError, setOrderError] = useState<string | null>(null)
   const hasStartedOrder = useRef(false)
+  const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
   useEffect(() => {
     if (hasStartedOrder.current) return
@@ -31,33 +35,90 @@ export function StepCheckout({ item, tierIndex, location, onComplete, onError, o
 
     const tier = item.costTiers[tierIndex]
 
-    fetch("/api/order", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        platform: item.platform,
-        restaurant_name: item.restaurant,
-        items: [{ name: `${item.dishName} (${tier.name})`, quantity: 1 }],
-        estimated_price: tier.price,
-        estimated_delivery_time: item.deliveryTime,
-        delivery_address: location,
-        payment_method: "saved_card",
-      }),
-    })
-      .then(async (res) => {
-        const data = (await res.json()) as OrderResult
-        if (data.status === "failed") {
-          setOrderError(data.error ?? "Order failed")
-          onError(data.error ?? "Order failed")
-        } else {
-          onComplete(data)
+    async function startOrder() {
+      try {
+        const res = await fetch("/api/order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            platform: item.platform,
+            restaurant_name: item.restaurant,
+            items: [{ name: `${item.dishName} (${tier.name})`, quantity: 1 }],
+            estimated_price: tier.price,
+            estimated_delivery_time: item.deliveryTime,
+            delivery_address: location,
+            payment_method: "saved_card",
+          }),
+        })
+
+        const data = (await res.json()) as { orderId?: string; error?: string }
+
+        if (!data.orderId) {
+          const msg = data.error ?? "Failed to create order"
+          setOrderError(msg)
+          onError(msg)
+          return
         }
-      })
-      .catch((err) => {
+
+        const orderId = data.orderId
+        const startedAt = Date.now()
+
+        pollIntervalRef.current = setInterval(async () => {
+          if (Date.now() - startedAt > TIMEOUT_MS) {
+            clearInterval(pollIntervalRef.current!)
+            const msg = "Order timed out after 10 minutes"
+            setOrderError(msg)
+            onError(msg)
+            return
+          }
+
+          try {
+            const pollRes = await fetch(`/api/order/${orderId}`)
+            const pollData = (await pollRes.json()) as {
+              id: string
+              status: string
+              result?: {
+                success: boolean
+                order_id?: string | null
+                total_charged?: string | null
+                estimated_delivery_minutes?: number | null
+                error?: string | null
+              }
+            }
+
+            if (pollData.status === "completed" && pollData.result) {
+              clearInterval(pollIntervalRef.current!)
+              const r = pollData.result
+              onComplete({
+                status: "success",
+                order_id: r.order_id ?? undefined,
+                confirmed_total: r.total_charged
+                  ? parseFloat(r.total_charged.replace(/[^0-9.]/g, ""))
+                  : undefined,
+                estimated_delivery_minutes: r.estimated_delivery_minutes ?? undefined,
+              })
+            } else if (pollData.status === "failed") {
+              clearInterval(pollIntervalRef.current!)
+              const msg = (pollData.result?.error) ?? "Order failed"
+              setOrderError(msg)
+              onError(msg)
+            }
+          } catch {
+            // transient network error — keep polling
+          }
+        }, POLL_INTERVAL_MS)
+      } catch (err) {
         const msg = err instanceof Error ? err.message : "Network error"
         setOrderError(msg)
         onError(msg)
-      })
+      }
+    }
+
+    void startOrder()
+
+    return () => {
+      if (pollIntervalRef.current) clearInterval(pollIntervalRef.current)
+    }
   }, [item, tierIndex, location, onComplete, onError])
 
   useEffect(() => {

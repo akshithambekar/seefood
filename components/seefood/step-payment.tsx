@@ -1,8 +1,15 @@
 "use client"
 
 import { useState, useEffect, useCallback } from "react"
-import { CreditCard, CheckCircle, AlertTriangle, Eye, EyeOff, Loader2, X } from "lucide-react"
+import { CreditCard, CheckCircle, AlertTriangle, Eye, EyeOff, Loader2, X, Copy, Check, WifiOff, Wifi } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+} from "@/components/ui/dialog"
 import type { FoodItem } from "@/lib/mock-data"
 
 interface StepPaymentProps {
@@ -22,6 +29,7 @@ interface SavedCard {
 interface AuthStatus {
   platform: string
   loggedIn: boolean
+  workerConnected?: boolean
 }
 
 type FormData = {
@@ -49,6 +57,12 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
   const [checkingAuth, setCheckingAuth] = useState(false)
   const [userConfirmedLogin, setUserConfirmedLogin] = useState(false)
 
+  // Worker token dialog state
+  const [showTokenDialog, setShowTokenDialog] = useState(false)
+  const [generatingToken, setGeneratingToken] = useState(false)
+  const [workerToken, setWorkerToken] = useState<string | null>(null)
+  const [copied, setCopied] = useState(false)
+
   const [form, setForm] = useState<FormData>({
     card_number: "",
     expiry: "",
@@ -66,7 +80,7 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
       const data = await res.json() as AuthStatus
       setAuthStatus(data)
     } catch {
-      setAuthStatus({ platform: item.platform, loggedIn: false })
+      setAuthStatus({ platform: item.platform, loggedIn: false, workerConnected: false })
     } finally {
       setCheckingAuth(false)
     }
@@ -92,7 +106,7 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
       if (authRes.status === "fulfilled") {
         setAuthStatus(authRes.value)
       } else {
-        setAuthStatus({ platform: item.platform, loggedIn: false })
+        setAuthStatus({ platform: item.platform, loggedIn: false, workerConnected: false })
       }
 
       setLoading(false)
@@ -199,7 +213,31 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
     setUserConfirmedLogin(true)
   }
 
+  async function handleGenerateToken() {
+    setGeneratingToken(true)
+    try {
+      const res = await fetch("/api/worker/token", { method: "POST" })
+      const data = await res.json() as { token?: string; error?: string }
+      if (data.token) {
+        setWorkerToken(data.token)
+        setShowTokenDialog(true)
+      }
+    } catch {
+      // silently fail
+    } finally {
+      setGeneratingToken(false)
+    }
+  }
+
+  async function handleCopyToken() {
+    if (!workerToken) return
+    await navigator.clipboard.writeText(workerToken)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
   const cardReady = savedCard?.hasCard && !showForm
+  const workerConnected = authStatus?.workerConnected
   const authReady = authStatus?.loggedIn || userConfirmedLogin
   const canContinue = cardReady && authReady
 
@@ -212,12 +250,14 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
     )
   }
 
+  const railwayUrl = typeof window !== "undefined" ? window.location.origin : "https://your-app.up.railway.app"
+
   return (
     <div className="flex flex-col gap-6 py-6">
       <div className="flex flex-col gap-1">
         <h1 className="text-2xl font-bold tracking-tight">Payment</h1>
         <p className="text-sm text-muted-foreground">
-          Your card is stored locally and encrypted — never sent to our servers.
+          Your card is encrypted and stored securely in the cloud.
         </p>
       </div>
 
@@ -353,6 +393,49 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
         </form>
       )}
 
+      {/* Worker connection status */}
+      <div className="flex flex-col gap-3">
+        {workerConnected ? (
+          <div className="flex items-center gap-2.5 rounded-xl border border-green-500/30 bg-green-500/5 px-4 py-3">
+            <Wifi className="size-4 shrink-0 text-green-600" />
+            <p className="text-sm text-green-700 dark:text-green-400">
+              Worker connected
+            </p>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3 rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
+            <div className="flex items-start gap-2.5">
+              <WifiOff className="size-4 shrink-0 text-amber-600 mt-0.5" />
+              <div className="flex flex-col gap-1">
+                <p className="text-sm font-medium text-amber-800 dark:text-amber-400">
+                  Local worker not connected
+                </p>
+                <p className="text-xs text-amber-700 dark:text-amber-500">
+                  To place orders, run the worker on your machine. It uses your local browser cookies to
+                  authenticate with {platformName}.
+                </p>
+              </div>
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={generatingToken}
+              onClick={handleGenerateToken}
+              className="w-fit border-amber-500/40 text-amber-800 dark:text-amber-400 hover:bg-amber-500/10"
+            >
+              {generatingToken ? (
+                <span className="flex items-center gap-2">
+                  <Loader2 className="size-3 animate-spin" />
+                  Generating…
+                </span>
+              ) : (
+                "Generate worker token"
+              )}
+            </Button>
+          </div>
+        )}
+      </div>
+
       {/* Platform auth status */}
       <div className="flex flex-col gap-3">
         {authStatus?.loggedIn ? (
@@ -371,7 +454,7 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
                   Agent needs {platformName} login
                 </p>
                 <p className="text-xs text-amber-700 dark:text-amber-500">
-                  Run this command to authenticate your agent:
+                  Run this command on your machine to authenticate your agent:
                 </p>
                 <code className="mt-1 block rounded-md bg-amber-500/10 px-2.5 py-1.5 text-xs font-mono text-amber-900 dark:text-amber-300 break-all">
                   python agents/auth/setup_auth.py --platforms {item.platform}
@@ -429,6 +512,42 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
             : "Confirm your platform login to continue"}
         </p>
       )}
+
+      {/* Worker token dialog */}
+      <Dialog open={showTokenDialog} onOpenChange={setShowTokenDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Worker token generated</DialogTitle>
+            <DialogDescription>
+              Copy this token — it will only be shown once. Use it to start your local worker.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex flex-col gap-4 pt-2">
+            <div className="flex items-center gap-2">
+              <code className="flex-1 rounded-lg bg-muted px-3 py-2 text-xs font-mono break-all select-all">
+                {workerToken}
+              </code>
+              <Button variant="outline" size="sm" onClick={handleCopyToken} className="shrink-0">
+                {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+              </Button>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <p className="text-xs font-medium text-muted-foreground">Add to agents/.env on your machine:</p>
+              <pre className="rounded-lg bg-muted px-3 py-2 text-xs font-mono overflow-x-auto whitespace-pre-wrap">{`WORKER_TOKEN=${workerToken ?? ""}
+RAILWAY_URL=${railwayUrl}`}</pre>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <p className="text-xs font-medium text-muted-foreground">Then run the worker:</p>
+              <code className="rounded-lg bg-muted px-3 py-2 text-xs font-mono">
+                python agents/worker.py
+              </code>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

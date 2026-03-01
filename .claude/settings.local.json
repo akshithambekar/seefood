@@ -23,7 +23,15 @@
       "WebFetch(domain:402payment-test.com)",
       "Bash(ls:*)",
       "mcp__ide__getDiagnostics",
-      "Bash(python3:*)"
+      "Bash(python3:*)",
+      "Bash(pnpm install:*)",
+      "Bash(npx prisma:*)",
+      "Bash(npx tsc:*)",
+      "WebFetch(domain:docs.railway.app)",
+      "WebFetch(domain:docs.railway.com)",
+      "Bash(railway status:*)",
+      "Bash(railway service:*)",
+      "Bash(railway:*)"
     ]
   }
 }

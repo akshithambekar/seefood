@@ -1,0 +1,47 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model UserCard {
+  id             Int      @id @default(autoincrement())
+  clerkId        String
+  label          String
+  cardNumberEnc  String
+  cvvEnc         String
+  expMonth       Int
+  expYear        Int
+  cardholderName String
+  billingZip     String
+  last4          String
+  createdAt      DateTime @default(now())
+
+  @@unique([clerkId, last4])
+}
+
+model Order {
+  id              String    @id @default(cuid())
+  clerkId         String
+  status          String    @default("pending") // pending | processing | completed | failed
+  platform        String
+  restaurantName  String
+  items           Json
+  deliveryAddress String
+  result          Json?
+  createdAt       DateTime  @default(now())
+  startedAt       DateTime?
+  completedAt     DateTime?
+}
+
+model WorkerToken {
+  id            Int       @id @default(autoincrement())
+  clerkId       String    @unique
+  tokenHash     String    // SHA-256 of the raw token
+  platformsAuth Json      @default("[]") // ["doordash", "ubereats", ...]
+  lastSeenAt    DateTime?
+  createdAt     DateTime  @default(now())
+}

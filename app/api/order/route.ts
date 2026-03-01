@@ -1,87 +1,42 @@
 import { NextResponse } from "next/server"
-import { execFile } from "child_process"
-import path from "path"
-import { executeOrder, type OrderPayload } from "@/lib/order-execution"
-import type { OrderResult } from "@/lib/order-execution/types"
-
-function runPythonOrderAgent(order: OrderPayload): Promise<OrderResult> {
-  return new Promise((resolve) => {
-    const scriptPath = path.join(process.cwd(), "agents", "order_agent.py")
-
-    const itemArgs = order.items.map((i) =>
-      i.customizations
-        ? `${i.name}:${i.quantity}:${i.customizations}`
-        : `${i.name}:${i.quantity}`
-    )
-
-    const args = [
-      scriptPath,
-      "--platform", order.platform,
-      "--restaurant", order.restaurant_name,
-      "--address", order.delivery_address,
-      "--items", ...itemArgs,
-    ]
-
-    const env = {
-      ...process.env,
-      BROWSER_USE_API_KEY: process.env.BROWSER_USE_API_KEY ?? "",
-      BROWSER_USE_MODEL: process.env.BROWSER_USE_MODEL ?? "bu-1-0",
-      BROWSER_USE_PROFILE_ID: process.env.BROWSER_USE_PROFILE_ID ?? "",
-      VAULT_PASSPHRASE: process.env.VAULT_PASSPHRASE ?? "",
-    }
-
-    execFile("python3", args, { cwd: path.join(process.cwd(), "agents"), env, timeout: 300_000 }, (error, stdout, stderr) => {
-      if (stderr) console.error("[order_agent stderr]", stderr)
-
-      if (error) {
-        resolve({ status: "failed", error: error.message })
-        return
-      }
-
-      try {
-        const raw = JSON.parse(stdout.trim()) as {
-          success: boolean
-          order_id?: string
-          estimated_delivery_minutes?: number
-          total_charged?: string
-          error?: string
-        }
-        resolve({
-          status: raw.success ? "success" : "failed",
-          order_id: raw.order_id ?? undefined,
-          confirmed_total: raw.total_charged
-            ? parseFloat(raw.total_charged.replace(/[^0-9.]/g, ""))
-            : undefined,
-          estimated_delivery_minutes: raw.estimated_delivery_minutes ?? undefined,
-          error: raw.error ?? undefined,
-        })
-      } catch {
-        resolve({ status: "failed", error: "Failed to parse order agent output" })
-      }
-    })
-  })
-}
+import { prisma } from "@/lib/db"
+import { requireUserId } from "@/lib/clerk-server"
 
 export async function POST(request: Request) {
   try {
-    const body = (await request.json()) as OrderPayload
+    const userId = await requireUserId()
+    const body = (await request.json()) as {
+      platform: string
+      restaurant_name: string
+      items: { name: string; quantity: number; customizations?: string }[]
+      delivery_address: string
+      estimated_price?: number
+      estimated_delivery_time?: number
+      payment_method?: string
+    }
 
     if (!body.platform || !body.restaurant_name || !body.items?.length || !body.delivery_address) {
       return NextResponse.json(
-        { status: "failed", error: "Missing required fields: platform, restaurant_name, items, delivery_address" },
-        { status: 400 }
+        { error: "Missing required fields: platform, restaurant_name, items, delivery_address" },
+        { status: 400 },
       )
     }
 
-    if (process.env.VAULT_PASSPHRASE) {
-      const result = await runPythonOrderAgent(body)
-      return NextResponse.json(result)
-    }
+    const order = await prisma.order.create({
+      data: {
+        clerkId: userId,
+        status: "pending",
+        platform: body.platform,
+        restaurantName: body.restaurant_name,
+        items: body.items,
+        deliveryAddress: body.delivery_address,
+      },
+    })
 
-    const result = await executeOrder(body)
-    return NextResponse.json(result)
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error"
-    return NextResponse.json({ status: "failed", error: message }, { status: 500 })
+    return NextResponse.json({ orderId: order.id, status: "pending" })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Unknown error"
+    if (msg === "Unauthorized") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    return NextResponse.json({ error: msg }, { status: 500 })
   }
 }

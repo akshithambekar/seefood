@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server"
-import { execFile } from "child_process"
-import path from "path"
+import { prisma } from "@/lib/db"
+import { requireUserId } from "@/lib/clerk-server"
 
-const CHECK_SCRIPT = path.join(process.cwd(), "agents", "auth", "check_platform_auth.py")
-const AGENTS_DIR = path.join(process.cwd(), "agents")
-
-// GET /api/auth/status?platform=doordash → { platform, loggedIn }
+// GET /api/auth/status?platform=doordash → { platform, loggedIn, workerConnected }
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const platform = searchParams.get("platform") ?? ""
@@ -14,27 +11,25 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Missing platform query param" }, { status: 400 })
   }
 
-  return new Promise<NextResponse>((resolve) => {
-    execFile(
-      "python3",
-      [CHECK_SCRIPT, "--platform", platform],
-      { cwd: AGENTS_DIR, timeout: 10_000 },
-      (error, stdout, stderr) => {
-        if (stderr) console.error("[check_platform_auth stderr]", stderr)
+  try {
+    const userId = await requireUserId()
+    const worker = await prisma.workerToken.findUnique({ where: { clerkId: userId } })
 
-        if (error) {
-          // Script exits non-zero for unknown platform
-          resolve(NextResponse.json({ platform, loggedIn: false }))
-          return
-        }
+    const recentlySeen =
+      worker?.lastSeenAt != null &&
+      Date.now() - worker.lastSeenAt.getTime() < 5 * 60 * 1000
 
-        try {
-          const data = JSON.parse(stdout.trim()) as { platform: string; logged_in: boolean }
-          resolve(NextResponse.json({ platform: data.platform, loggedIn: data.logged_in }))
-        } catch {
-          resolve(NextResponse.json({ platform, loggedIn: false }))
-        }
-      },
-    )
-  })
+    const loggedIn =
+      recentlySeen && (worker!.platformsAuth as string[]).includes(platform)
+
+    return NextResponse.json({
+      platform,
+      loggedIn: !!loggedIn,
+      workerConnected: !!recentlySeen,
+    })
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Unknown error"
+    if (msg === "Unauthorized") return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    return NextResponse.json({ platform, loggedIn: false, workerConnected: false })
+  }
 }
