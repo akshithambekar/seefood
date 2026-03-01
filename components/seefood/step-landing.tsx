@@ -145,7 +145,7 @@ export function StepLanding({ onStart: _onStart }: StepLandingProps) {
               SeeFood
             </h1>
             <p className="font-serif italic text-2xl text-muted-foreground">
-              See food, eat food
+              See food, Eat food
             </p>
             <p className="mt-2 max-w-sm text-base leading-relaxed text-muted-foreground text-balance">
               Tell us what you&apos;re craving. Your AI agent searches every
