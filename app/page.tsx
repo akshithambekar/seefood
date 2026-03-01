@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useCallback } from "react"
+import { StepLanding } from "@/components/seefood/step-landing"
 import { StepIndicator } from "@/components/seefood/step-indicator"
 import { StepWelcome } from "@/components/seefood/step-welcome"
 import { StepLocation } from "@/components/seefood/step-location"
@@ -16,6 +17,7 @@ import type { OrderResult } from "@/lib/order-execution/types"
 const TOTAL_STEPS = 5
 
 export default function Home() {
+  const [started, setStarted] = useState(false)
   const [step, setStep] = useState(0)
   const [query, setQuery] = useState("")
   const [selectedCategory, setSelectedCategory] = useState("")
@@ -51,13 +53,12 @@ export default function Home() {
     setShowConfirmation(true)
   }, [])
 
-  const handleCheckoutError = useCallback((_error: string) => {
-    // Error is displayed inline in StepCheckout
-  }, [])
+  const handleCheckoutError = useCallback((_error: string) => {}, [])
 
   const handleOrderAgain = useCallback(() => {
     setShowConfirmation(false)
     setOrderResult(null)
+    setStarted(false)
     setStep(0)
     setQuery("")
     setSelectedCategory("")
@@ -66,6 +67,14 @@ export default function Home() {
     setSelectedItem(null)
     setSelectedTierIndex(0)
   }, [])
+
+  if (!started) {
+    return (
+      <main className="min-h-dvh bg-background">
+        <StepLanding onStart={() => setStarted(true)} />
+      </main>
+    )
+  }
 
   const renderStep = () => {
     switch (step) {
@@ -139,11 +148,10 @@ export default function Home() {
   return (
     <main className="min-h-dvh bg-background">
       <div className="mx-auto flex min-h-dvh max-w-md flex-col px-4">
-        {/* Header */}
         <header className="flex items-center justify-between py-4">
           <button
             onClick={handleOrderAgain}
-            className="text-lg font-bold tracking-tight text-foreground"
+            className="font-serif text-xl tracking-tight text-foreground"
           >
             SeeFood
           </button>
@@ -154,12 +162,10 @@ export default function Home() {
           )}
         </header>
 
-        {/* Progress */}
         {step < 5 && !showConfirmation && (
           <StepIndicator currentStep={step} totalSteps={TOTAL_STEPS} />
         )}
 
-        {/* Step Content */}
         <div
           key={step}
           className={`flex-1 animate-in duration-300 ${
@@ -172,7 +178,6 @@ export default function Home() {
         </div>
       </div>
 
-      {/* Confirmation Modal */}
       {selectedItem && (
         <StepConfirmation
           open={showConfirmation}

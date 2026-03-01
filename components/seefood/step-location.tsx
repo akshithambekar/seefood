@@ -67,7 +67,10 @@ export function StepLocation({
   }
 
   const handleCurrentLocation = async () => {
-    if (!navigator.geolocation) return
+    if (!navigator.geolocation) {
+      onLocationChange("Current Location")
+      return
+    }
 
     setGeoLoading(true)
     navigator.geolocation.getCurrentPosition(
@@ -77,9 +80,7 @@ export function StepLocation({
             `/api/places/reverse-geocode?lat=${pos.coords.latitude}&lng=${pos.coords.longitude}`
           )
           const data = await res.json()
-          if (data.address) {
-            onLocationChange(data.address)
-          }
+          onLocationChange(data.address || "Current Location")
         } catch {
           onLocationChange("Current Location")
         } finally {
@@ -89,7 +90,8 @@ export function StepLocation({
       () => {
         onLocationChange("Current Location")
         setGeoLoading(false)
-      }
+      },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
     )
   }
 
