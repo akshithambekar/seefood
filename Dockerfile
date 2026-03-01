@@ -33,6 +33,11 @@ RUN if [ "$IS_WORKER" != "true" ]; then \
     DATABASE_URL=postgresql://build:build@localhost:5432/build npx prisma generate && npm run build; \
   fi
 
+# Bind to 0.0.0.0 so Railway's health-check can reach the server.
+# Next.js picks up HOSTNAME from the container env (= container ID on Railway)
+# and binds only to that address, making health checks fail if left unset.
+ENV HOSTNAME=0.0.0.0
+
 # Web: run migrations then start Next.js
 # Worker: run the Python polling worker
-CMD ["sh", "-c", "if [ \"$IS_WORKER\" = 'true' ]; then python3 agents/worker.py; else npx prisma migrate deploy && npm start; fi"]
+CMD ["sh", "-c", "if [ \"$IS_WORKER\" = 'true' ]; then python3 agents/worker.py; else npx prisma migrate deploy && node_modules/.bin/next start -H 0.0.0.0 -p ${PORT:-3000}; fi"]
