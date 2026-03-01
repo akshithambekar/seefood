@@ -178,7 +178,7 @@ export async function POST(request: Request) {
         const close = () => {
           if (closed) return
           closed = true
-          close()
+          try { controller.close() } catch { /* already closed */ }
         }
         const send = (event: object) => {
           if (closed) return
