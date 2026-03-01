@@ -1,5 +1,4 @@
-import { NextResponse } from "next/server"
-import { execFile } from "child_process"
+import { spawn } from "child_process"
 import path from "path"
 import type { FoodItem, CostTier } from "@/lib/mock-data"
 
@@ -88,6 +87,17 @@ function mapCategory(cuisine: string | null, searched: string): string {
   return searched.toLowerCase()
 }
 
+function buildReasoning(restaurant: Restaurant, platform: string): string {
+  const parts: string[] = []
+  if (restaurant.rating) parts.push(`Rated ${restaurant.rating}/5`)
+  if (restaurant.review_count) parts.push(`with ${restaurant.review_count} reviews`)
+  parts.push(`on ${platform.charAt(0).toUpperCase() + platform.slice(1)}`)
+  if (restaurant.delivery_fee) parts.push(`Delivery fee: ${restaurant.delivery_fee}.`)
+  if (restaurant.badges.length > 0) parts.push(`Badges: ${restaurant.badges.join(", ")}.`)
+  if (restaurant.price_range) parts.push(`Price range: ${restaurant.price_range}.`)
+  return parts.join(". ").replace(/\.\./g, ".")
+}
+
 function transformToFoodItems(data: SearchOutput): FoodItem[] {
   const items: FoodItem[] = []
   let idCounter = 1
@@ -140,50 +150,6 @@ function transformToFoodItems(data: SearchOutput): FoodItem[] {
   return items
 }
 
-function buildReasoning(restaurant: Restaurant, platform: string): string {
-  const parts: string[] = []
-  if (restaurant.rating) parts.push(`Rated ${restaurant.rating}/5`)
-  if (restaurant.review_count) parts.push(`with ${restaurant.review_count} reviews`)
-  parts.push(`on ${platform.charAt(0).toUpperCase() + platform.slice(1)}`)
-  if (restaurant.delivery_fee) parts.push(`Delivery fee: ${restaurant.delivery_fee}.`)
-  if (restaurant.badges.length > 0) parts.push(`Badges: ${restaurant.badges.join(", ")}.`)
-  if (restaurant.price_range) parts.push(`Price range: ${restaurant.price_range}.`)
-  return parts.join(". ").replace(/\.\./g, ".")
-}
-
-function runPythonSearch(location: string, cuisine: string, platforms: string[], maxResults: number): Promise<SearchOutput> {
-  return new Promise((resolve, reject) => {
-    const scriptPath = path.join(process.cwd(), "agents", "search_api.py")
-    const args = [
-      scriptPath,
-      "--location", location,
-      "--cuisine", cuisine,
-      "--platforms", ...platforms,
-      "--max-results", String(maxResults),
-    ]
-
-    const env = {
-      ...process.env,
-      BROWSER_USE_API_KEY: process.env.BROWSER_USE_API_KEY ?? "",
-      BROWSER_USE_MODEL: process.env.BROWSER_USE_MODEL ?? "bu-1-0",
-    }
-
-    execFile("python3", args, { cwd: path.join(process.cwd(), "agents"), env, timeout: 300_000 }, (error, stdout, stderr) => {
-      if (stderr) console.error("[search agents stderr]", stderr)
-      if (error) {
-        reject(new Error(`Python search failed: ${error.message}`))
-        return
-      }
-      try {
-        const data = JSON.parse(stdout.trim()) as SearchOutput
-        resolve(data)
-      } catch {
-        reject(new Error(`Failed to parse agent output: ${stdout.slice(0, 200)}`))
-      }
-    })
-  })
-}
-
 export async function POST(request: Request) {
   try {
     const body = await request.json() as {
@@ -194,9 +160,9 @@ export async function POST(request: Request) {
     }
 
     if (!body.location || !body.cuisine) {
-      return NextResponse.json(
-        { error: "Missing required fields: location, cuisine" },
-        { status: 400 }
+      return new Response(
+        `data: ${JSON.stringify({ type: "error", message: "Missing required fields: location, cuisine" })}\n\n`,
+        { status: 400, headers: { "Content-Type": "text/event-stream" } }
       )
     }
 
@@ -204,13 +170,95 @@ export async function POST(request: Request) {
       (p) => ["doordash", "ubereats", "grubhub"].includes(p)
     )
 
-    const data = await runPythonSearch(body.location, body.cuisine, platforms, body.maxResults ?? 3)
-    const foodItems = transformToFoodItems(data)
+    const encoder = new TextEncoder()
 
-    return NextResponse.json({ items: foodItems })
+    const stream = new ReadableStream({
+      start(controller) {
+        const send = (event: object) => {
+          try {
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`))
+          } catch {
+            // controller already closed
+          }
+        }
+
+        const scriptPath = path.join(process.cwd(), "agents", "search_api.py")
+        const args = [
+          scriptPath,
+          "--location", body.location,
+          "--cuisine", body.cuisine,
+          "--platforms", ...platforms,
+          "--max-results", String(body.maxResults ?? 3),
+        ]
+
+        const env = {
+          ...process.env,
+          BROWSER_USE_API_KEY: process.env.BROWSER_USE_API_KEY ?? "",
+          BROWSER_USE_MODEL: process.env.BROWSER_USE_MODEL ?? "bu-1-0",
+        }
+
+        const proc = spawn("python3", args, {
+          cwd: path.join(process.cwd(), "agents"),
+          env,
+        })
+
+        let stdout = ""
+        let stderrBuf = ""
+
+        proc.stdout.on("data", (chunk: Buffer) => {
+          stdout += chunk.toString()
+        })
+
+        proc.stderr.on("data", (chunk: Buffer) => {
+          stderrBuf += chunk.toString()
+          const lines = stderrBuf.split("\n")
+          stderrBuf = lines.pop() ?? ""
+          for (const line of lines) {
+            console.error("[search agents stderr]", line)
+            const match = line.match(/^\[(\w+)\]\s+(\d+)\s+restaurants?/)
+            if (match) {
+              send({ type: "progress", agent: match[1], count: parseInt(match[2], 10) })
+            }
+          }
+        })
+
+        proc.on("close", (code: number | null) => {
+          if (stderrBuf) console.error("[search agents stderr]", stderrBuf)
+          try {
+            if (code === 0 && stdout.trim()) {
+              const data = JSON.parse(stdout.trim()) as SearchOutput
+              const items = transformToFoodItems(data)
+              send({ type: "done", items, fallback: false })
+            } else {
+              send({ type: "error", message: `Agent exited with code ${code}` })
+            }
+          } catch {
+            send({ type: "error", message: "Failed to parse agent output" })
+          }
+          controller.close()
+        })
+
+        proc.on("error", (err: Error) => {
+          console.error("[search agents spawn error]", err.message)
+          send({ type: "error", message: err.message })
+          controller.close()
+        })
+      },
+    })
+
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        "Connection": "keep-alive",
+      },
+    })
   } catch (error) {
     const message = error instanceof Error ? error.message : "Search failed"
     console.error("[/api/search]", message)
-    return NextResponse.json({ error: message, items: [] }, { status: 500 })
+    return new Response(
+      `data: ${JSON.stringify({ type: "error", message })}\n\n`,
+      { status: 500, headers: { "Content-Type": "text/event-stream" } }
+    )
   }
 }
