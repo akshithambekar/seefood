@@ -268,7 +268,7 @@ export default function Home() {
   if (!started) {
     return (
       <main className="min-h-dvh bg-background">
-        <header className="absolute top-0 left-0 right-0 z-20 flex items-center justify-between px-5 py-4">
+        <header className="absolute top-0 left-0 right-0 z-20 flex items-center px-5 py-4">
           <div className="flex items-center gap-2">
             <img
               src="/images/logo-hotdog.png"
@@ -279,23 +279,6 @@ export default function Home() {
             <span className="font-serif text-lg tracking-tight text-foreground">
               SeeFood
             </span>
-          </div>
-          <div className="flex items-center gap-3">
-            <SignedOut>
-              <SignInButton>
-                <button className="text-sm font-medium text-foreground/70 hover:text-foreground transition-colors">
-                  Sign in
-                </button>
-              </SignInButton>
-              <SignUpButton>
-                <button className="text-sm font-medium bg-primary text-primary-foreground rounded-full px-4 py-2 hover:opacity-90 transition-opacity">
-                  Sign up
-                </button>
-              </SignUpButton>
-            </SignedOut>
-            <SignedIn>
-              <UserButton />
-            </SignedIn>
           </div>
         </header>
         <StepLanding onStart={() => setStarted(true)} />

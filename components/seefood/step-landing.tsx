@@ -1,8 +1,10 @@
 "use client"
 
+import { useState } from "react"
 import Image from "next/image"
-import { ArrowRight, Search, BarChart3, ShoppingCart } from "lucide-react"
+import { ArrowRight, Search, BarChart3, ShoppingCart, CheckCircle, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
 
@@ -45,11 +47,35 @@ const floatingFoods = [
 ]
 
 export function StepLanding({ onStart }: StepLandingProps) {
+  const [email, setEmail] = useState("")
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle")
+  const [errorMsg, setErrorMsg] = useState("")
+
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!email.trim()) return
+    setStatus("loading")
+    try {
+      const res = await fetch("/api/waitlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      })
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}))
+        throw new Error((data as { error?: string }).error ?? "Something went wrong")
+      }
+      setStatus("success")
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Something went wrong")
+      setStatus("error")
+    }
+  }
+
   return (
     <div className="flex flex-col items-center select-none">
       {/* ── Hero ── */}
       <section className="relative w-full min-h-[85dvh] flex items-center justify-center overflow-hidden">
-        {/* Floating food emojis */}
         {floatingFoods.map((food) => (
           <div
             key={food.alt}
@@ -88,16 +114,46 @@ export function StepLanding({ onStart }: StepLandingProps) {
             for&nbsp;you.
           </p>
 
-          <div className="mt-8 flex w-full max-w-xs flex-col items-center gap-3">
-            <Button
-              onClick={onStart}
-              className="h-12 w-full rounded-xl text-base font-semibold gap-2 group"
-            >
-              Start ordering
-              <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-            </Button>
+          <div className="mt-8 flex w-full max-w-sm flex-col items-center gap-3">
+            {status === "success" ? (
+              <div className="flex items-center gap-2 text-sm font-medium text-foreground animate-in fade-in-0 zoom-in-95 duration-300">
+                <CheckCircle className="size-5 text-green-600" />
+                You&apos;re on the list! We&apos;ll be in touch.
+              </div>
+            ) : (
+              <form onSubmit={handleSubmit} className="flex w-full gap-2">
+                <Input
+                  type="email"
+                  placeholder="Enter your email"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value)
+                    if (status === "error") setStatus("idle")
+                  }}
+                  required
+                  className="h-12 flex-1 rounded-xl text-base"
+                />
+                <Button
+                  type="submit"
+                  disabled={status === "loading"}
+                  className="h-12 rounded-xl px-6 text-base font-semibold gap-2"
+                >
+                  {status === "loading" ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <>
+                      Join waitlist
+                      <ArrowRight className="size-4" />
+                    </>
+                  )}
+                </Button>
+              </form>
+            )}
+            {status === "error" && (
+              <p className="text-xs text-destructive">{errorMsg}</p>
+            )}
             <p className="text-xs text-muted-foreground/70">
-              No signup required to browse
+              Be first to try SeeFood when we launch
             </p>
           </div>
         </div>
@@ -177,15 +233,11 @@ export function StepLanding({ onStart }: StepLandingProps) {
       <section className="w-full bg-secondary/30">
         <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-4 px-6 py-14">
           <p className="font-serif italic text-lg text-muted-foreground">
-            Ready to eat?
+            Coming soon
           </p>
-          <Button
-            onClick={onStart}
-            className="h-12 w-full max-w-xs rounded-xl text-base font-semibold gap-2 group"
-          >
-            Start ordering
-            <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-          </Button>
+          <p className="text-sm text-muted-foreground text-center text-balance">
+            Join the waitlist above to be first in line when we launch.
+          </p>
         </div>
       </section>
 

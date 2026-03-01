@@ -62,3 +62,6 @@ __pycache__/
 *.json.bak.*.*.*.*.*.*.*
 *.json.bak.*.*.*.*.*.*.*.*
 *.json.bak.*.*.*.*.*.*.*.*.*
+
+# Waitlist data
+waitlist.json
