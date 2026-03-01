@@ -1,5 +1,6 @@
 "use client"
 
+import Image from "next/image"
 import { ArrowRight, Search, BarChart3, ShoppingCart } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
@@ -30,12 +31,58 @@ const steps = [
 
 const platforms = ["DoorDash", "Uber\u00a0Eats", "Grubhub"]
 
+const floatingFoods = [
+  { src: "/images/emoji-pizza.png",   alt: "Pizza",   top: "8%",  left: "31%",  size: 72,  bounceY: "-10px", duration: "3.4s", delay: "0s",   rotate: "-12deg" },
+  { src: "/images/emoji-sushi.png",   alt: "Sushi",   top: "10%", right: "27%", size: 64,  bounceY: "-7px",  duration: "3.8s", delay: "0.6s", rotate: "8deg" },
+  { src: "/images/emoji-thai.png",    alt: "Thai",    top: "34%", left: "30%",  size: 60,  bounceY: "-9px",  duration: "3.2s", delay: "1.2s", rotate: "6deg" },
+  { src: "/images/emoji-chinese.png", alt: "Chinese", top: "30%", right: "23%", size: 68,  bounceY: "-6px",  duration: "4.0s", delay: "0.3s", rotate: "-10deg" },
+  { src: "/images/emoji-indian.png",  alt: "Indian",  top: "58%", left: "31%",  size: 64,  bounceY: "-8px",  duration: "3.6s", delay: "0.9s", rotate: "14deg" },
+  { src: "/images/emoji-soup.png",    alt: "Soup",    top: "56%", right: "25%", size: 56,  bounceY: "-11px", duration: "3.0s", delay: "1.5s", rotate: "-6deg" },
+  { src: "/images/emoji-mexican.png", alt: "Mexican", top: "78%", right: "28%", size: 66,  bounceY: "-7px",  duration: "3.5s", delay: "0.4s", rotate: "10deg" },
+  { src: "/images/emoji-healthy.png", alt: "Healthy", top: "76%", left: "31%",  size: 58,  bounceY: "-9px",  duration: "3.9s", delay: "1.0s", rotate: "-8deg" },
+]
+
 export function StepLanding({ onStart }: StepLandingProps) {
   return (
     <div className="flex flex-col items-center select-none">
       {/* ── Hero ── */}
-      <section className="flex flex-col items-center justify-center min-h-[85dvh] w-full max-w-lg px-6 mx-auto">
-        <div className="flex flex-col items-center gap-4 text-center">
+      <section className="relative w-full min-h-[85dvh] flex items-center justify-center overflow-hidden">
+        {/* Floating food emojis */}
+        {floatingFoods.map((food) => (
+          <div
+            key={food.alt}
+            className="pointer-events-none absolute animate-gentle-bounce hidden sm:block"
+            style={{
+              top: food.top,
+              left: "left" in food ? food.left : undefined,
+              right: "right" in food ? food.right : undefined,
+              "--bounce-y": food.bounceY,
+              "--bounce-duration": food.duration,
+              "--bounce-delay": food.delay,
+              transform: `rotate(${food.rotate})`,
+            } as React.CSSProperties}
+          >
+            <Image
+              src={food.src}
+              alt={food.alt}
+              width={food.size}
+              height={food.size}
+              className="opacity-80"
+              draggable={false}
+            />
+          </div>
+        ))}
+
+        <div className="relative z-10 flex flex-col items-center gap-4 px-6 text-center max-w-lg mx-auto">
+          <Image
+            src="/images/logo-hotdog.png"
+            alt="SeeFood logo"
+            width={80}
+            height={80}
+            className="mb-2"
+            draggable={false}
+            priority
+          />
           <h1 className="font-serif text-7xl tracking-tight text-foreground sm:text-8xl">
             SeeFood
           </h1>
@@ -47,19 +94,19 @@ export function StepLanding({ onStart }: StepLandingProps) {
             delivery platform, finds the best match, and places the order
             for&nbsp;you.
           </p>
-        </div>
 
-        <div className="mt-10 flex w-full max-w-xs flex-col items-center gap-3">
-          <Button
-            onClick={onStart}
-            className="h-12 w-full rounded-xl text-base font-semibold gap-2 group"
-          >
-            Start ordering
-            <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-          </Button>
-          <p className="text-xs text-muted-foreground/70">
-            No signup required to browse
-          </p>
+          <div className="mt-8 flex w-full max-w-xs flex-col items-center gap-3">
+            <Button
+              onClick={onStart}
+              className="h-12 w-full rounded-xl text-base font-semibold gap-2 group"
+            >
+              Start ordering
+              <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+            </Button>
+            <p className="text-xs text-muted-foreground/70">
+              No signup required to browse
+            </p>
+          </div>
         </div>
       </section>
 
