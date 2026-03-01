@@ -28,7 +28,7 @@ AGENTS = {
     "ubereats": run_ubereats_agent,
     "google": run_google_restaurants_agent,
     "yelp": run_yelp_agent,
-    "general": run_general_agent,
+    #"general": run_general_agent,
 }
 
 
