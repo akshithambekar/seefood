@@ -58,13 +58,13 @@ def make_llm():
     return ChatBrowserUse(model=model)
 
 
-def make_browser(headless: bool = True) -> Browser:
+def make_browser(headless: bool = False) -> Browser:
     """
     Return a Browser configured with saved auth state when available.
 
     Args:
-        headless: Run without a visible window. Default True for server/CI runs.
-                  Set False locally if you want to watch the agent work.
+        headless: Run without a visible window. Default False for local runs.
+                  Set True for server/CI environments.
     """
     if AUTH_STATE_PATH.exists():
         print(f"[auth] Loading session from {AUTH_STATE_PATH}")

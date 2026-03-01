@@ -27,6 +27,7 @@ function runPythonOrderAgent(order: OrderPayload, cardId: string): Promise<Order
       ...process.env,
       BROWSER_USE_API_KEY: process.env.BROWSER_USE_API_KEY ?? "",
       BROWSER_USE_MODEL: process.env.BROWSER_USE_MODEL ?? "bu-1-0",
+      BROWSER_USE_PROFILE_ID: process.env.BROWSER_USE_PROFILE_ID ?? "",
     }
 
     execFile("python3", args, { cwd: path.join(process.cwd(), "agents"), env, timeout: 300_000 }, (error, stdout, stderr) => {

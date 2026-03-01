@@ -10,7 +10,14 @@
       "Bash(grep:*)",
       "Bash(npm run:*)",
       "Bash(npx next:*)",
-      "Bash(npm install:*)"
+      "Bash(npm install:*)",
+      "Bash(ls -la /Users/akshithambekar/Documents/Code/seefood/agents/*.py | grep -v __pycache__2)",
+      "Bash(python3 -c \"import browser_use; print\\(browser_use.__file__\\)\")",
+      "Bash(python3 -c \"from browser_use_sdk.types.session_item_view import SessionItemView; import inspect; print\\(inspect.signature\\(SessionItemView.__init__\\)\\); print\\('\\\\\\\\n---\\\\\\\\n'\\); print\\([attr for attr in dir\\(SessionItemView\\) if not attr.startswith\\('_'\\)]\\)\" 2>/dev/null | head -50)",
+      "Bash(python3 -c \"from browser_use_sdk.types.session_item_view import SessionItemView; print\\(SessionItemView.model_fields.keys\\(\\)\\)\")",
+      "Bash(python3 -c \"from browser_use import BrowserSession; import inspect; sig = inspect.signature\\(BrowserSession.__init__\\); print\\('BrowserSession.__init__ signature:'\\); print\\(sig\\); print\\('\\\\n\\\\nParameters:'\\); for param_name, param in sig.parameters.items\\(\\): print\\(f'  {param_name}: {param.annotation if param.annotation != inspect.Parameter.empty else \\\\\"no annotation\\\\\"}'\\)\" 2>&1 | head -100)",
+      "Bash(python3 << 'ENDPYTHON'\nfrom browser_use import BrowserSession\nimport inspect\n\nsig = inspect.signature\\(BrowserSession.__init__\\)\nprint\\('BrowserSession.__init__ signature:'\\)\nprint\\(sig\\)\nprint\\('\\\\n\\\\nParameters:'\\)\nfor param_name, param in sig.parameters.items\\(\\):\n    annotation = param.annotation if param.annotation != inspect.Parameter.empty else \"no annotation\"\n    print\\(f'  {param_name}: {annotation}'\\)\nENDPYTHON)",
+      "Bash(cd /Users/akshithambekar/Documents/Code/seefood/agents && python3 -c \"import browser_use; import inspect, logging; bu_logger = logging.getLogger\\('browser_use'\\); print\\('logger:', bu_logger\\); print\\('handlers:', bu_logger.handlers\\)\")"
     ]
   }
 }
