@@ -1,9 +1,11 @@
 "use client"
 
+import { useState, useRef } from "react"
 import Image from "next/image"
-import { ArrowRight, Search, BarChart3, ShoppingCart } from "lucide-react"
+import { Search, BarChart3, ShoppingCart, ArrowRight, CheckCircle2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 
 interface StepLandingProps {
@@ -33,8 +35,91 @@ const steps = [
 
 const platforms = ["DoorDash", "Uber\u00a0Eats", "Grubhub"]
 
+function WaitlistForm({ compact = false }: { compact?: boolean }) {
+  const [email, setEmail] = useState("")
+  const [status, setStatus] = useState<"idle" | "loading" | "success" | "error">("idle")
+  const [errorMsg, setErrorMsg] = useState("")
+  const inputRef = useRef<HTMLInputElement>(null)
 
-export function StepLanding({ onStart }: StepLandingProps) {
+  async function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (status === "loading" || status === "success") return
+
+    setStatus("loading")
+    setErrorMsg("")
+
+    try {
+      const res = await fetch("/api/waitlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      })
+      const data = await res.json()
+
+      if (!res.ok) {
+        setErrorMsg(data.error ?? "Something went wrong.")
+        setStatus("error")
+        inputRef.current?.focus()
+        return
+      }
+
+      setStatus("success")
+    } catch {
+      setErrorMsg("Network error. Please try again.")
+      setStatus("error")
+    }
+  }
+
+  if (status === "success") {
+    return (
+      <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+        <CheckCircle2 className="size-4 shrink-0 text-green-500" />
+        <span>
+          You&apos;re on the list — we&apos;ll email you when it&apos;s your turn.
+        </span>
+      </div>
+    )
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="flex flex-col gap-2 w-full">
+      <div className={`flex gap-2 ${compact ? "" : "flex-col sm:flex-row"}`}>
+        <Input
+          ref={inputRef}
+          type="email"
+          required
+          autoComplete="email"
+          placeholder="your@email.com"
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value)
+            if (status === "error") setStatus("idle")
+          }}
+          className={`h-11 ${compact ? "max-w-[220px]" : "w-full"} ${
+            status === "error" ? "border-destructive" : ""
+          }`}
+        />
+        <Button
+          type="submit"
+          disabled={status === "loading"}
+          className="h-11 rounded-xl font-semibold gap-2 group shrink-0"
+        >
+          {status === "loading" ? "Joining…" : "Join waitlist"}
+          {status !== "loading" && (
+            <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+          )}
+        </Button>
+      </div>
+      {status === "error" ? (
+        <p className="text-xs text-destructive">{errorMsg}</p>
+      ) : (
+        <p className="text-xs text-muted-foreground/70">No spam. Unsubscribe anytime.</p>
+      )}
+    </form>
+  )
+}
+
+export function StepLanding({ onStart: _onStart }: StepLandingProps) {
   return (
     <div className="flex flex-col items-center select-none">
       {/* ── Hero ── */}
@@ -68,17 +153,8 @@ export function StepLanding({ onStart }: StepLandingProps) {
               for&nbsp;you.
             </p>
 
-            <div className="mt-6 flex w-full max-w-xs flex-col items-center sm:items-start gap-3">
-              <Button
-                onClick={onStart}
-                className="h-12 w-full rounded-xl text-base font-semibold gap-2 group"
-              >
-                Start ordering
-                <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-              </Button>
-              <p className="text-xs text-muted-foreground/70">
-                No signup required to browse
-              </p>
+            <div className="mt-6 w-full max-w-xs sm:max-w-sm">
+              <WaitlistForm />
             </div>
           </div>
         </div>
@@ -146,13 +222,9 @@ export function StepLanding({ onStart }: StepLandingProps) {
           <p className="font-serif italic text-lg text-muted-foreground">
             Ready to eat?
           </p>
-          <Button
-            onClick={onStart}
-            className="h-12 w-full max-w-xs rounded-xl text-base font-semibold gap-2 group"
-          >
-            Start ordering
-            <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-          </Button>
+          <div className="w-full max-w-xs sm:max-w-sm">
+            <WaitlistForm compact />
+          </div>
         </div>
       </section>
 
