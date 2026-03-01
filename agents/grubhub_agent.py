@@ -51,6 +51,7 @@ async def run_grubhub_agent(
     location: str = "New York, NY",
     cuisine: str = "pizza",
     max_results: int = 1,
+    no_items: int = 2,
 ) -> PlatformResults:
     browser_profile = make_browser_profile()
     llm = make_llm()
@@ -75,9 +76,9 @@ async def run_grubhub_agent(
        - Price range ("$", "$$", "$$$")
        - Cuisine category
        - Promotional tags visible on the card (e.g. "Perks", "$0 delivery", "Popular")
-       - Any menu items previewed in the card on the listing page (name + price).
+       - {no_items} menu items previewed in the card on the listing page (name + price).
          If no items are shown in the card, set top_items to an empty list — do
-         NOT navigate to the restaurant page to find them.
+         NOT navigate to the restaurant page to find them. 
 
     If you receive a 500 or any server error at any point, stop retrying that
     page immediately and move on to collect the next restaurant from the listing.

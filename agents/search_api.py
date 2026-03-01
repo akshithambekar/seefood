@@ -64,7 +64,7 @@ _bu_logger.handlers = [_TraceHandler(level=logging.INFO)]
 # ──────────────────────────────────────────────────────────────────────────────
 
 
-async def search(location: str, cuisine: str, platforms: list[str], max_results: int):
+async def search(location: str, cuisine: str, platforms: list[str], max_results: int, no_items: int = 2):
     old_stdout = sys.stdout
     sys.stdout = StringIO()
 
@@ -73,7 +73,7 @@ async def search(location: str, cuisine: str, platforms: list[str], max_results:
             token = _current_agent.set(name)
             try:
                 fn = AGENTS[name]
-                result = await fn(location=location, cuisine=cuisine, max_results=max_results)
+                result = await fn(location=location, cuisine=cuisine, max_results=max_results, no_items=no_items)
                 return name, result, None
             except Exception as exc:
                 return name, None, f"{type(exc).__name__}: {exc}"
@@ -123,6 +123,7 @@ if __name__ == "__main__":
     parser.add_argument("--cuisine", required=True)
     parser.add_argument("--platforms", nargs="+", default=list(AGENTS.keys()), choices=list(AGENTS.keys()))
     parser.add_argument("--max-results", type=int, default=3)
+    parser.add_argument("--no-items", type=int, default=2)
     args = parser.parse_args()
 
-    asyncio.run(search(args.location, args.cuisine, args.platforms, args.max_results))
+    asyncio.run(search(args.location, args.cuisine, args.platforms, args.max_results, args.no_items))

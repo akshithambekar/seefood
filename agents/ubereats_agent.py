@@ -51,6 +51,7 @@ async def run_ubereats_agent(
     location: str = "New York, NY",
     cuisine: str = "pizza",
     max_results: int = 1,
+    no_items: int = 2,
 ) -> PlatformResults:
     browser_profile = make_browser_profile()
     llm = make_llm()
@@ -71,7 +72,7 @@ async def run_ubereats_agent(
        - Price range ("$", "$$", "$$$")
        - Cuisine category
        - Any badges (e.g. "Top Eats", "Popular", discount banners)
-       - Click into the restaurant, find the top 3 featured or popular items,
+       - Click into the restaurant, find the top {no_items} featured or popular items,
          collect name, price (e.g. "$14.99"), and short description if shown.
          Then go back to results.
 
@@ -108,6 +109,7 @@ async def run_ubereats_agent(
         flash_mode=True,
         extend_system_message=SPEED_PROMPT,
         output_model_schema=PlatformResults,
+        max_failures=3,
     )
 
     history = await agent.run()
@@ -122,6 +124,7 @@ if __name__ == "__main__":
     parser.add_argument("--location", default="New York, NY", help="Search location")
     parser.add_argument("--cuisine", default="pizza", help="Cuisine type")
     parser.add_argument("--max-results", type=int, default=5, help="Max restaurants")
+    parser.add_argument("--no-items", type=int, default=2, help="Menu items per restaurant")
     args = parser.parse_args()
 
     result = asyncio.run(
@@ -129,6 +132,7 @@ if __name__ == "__main__":
             location=args.location,
             cuisine=args.cuisine,
             max_results=args.max_results,
+            no_items=args.no_items,
         )
     )
     print(json.dumps(result.model_dump(), indent=2))

@@ -15,6 +15,7 @@ import type { FoodItem } from "@/lib/mock-data"
 import { foodItems as mockFoodItems, categories } from "@/lib/mock-data"
 import type { Preferences } from "@/components/seefood/step-preferences"
 import { buildReason } from "@/lib/reason-builder"
+import { YoutubeModal, YoutubeModalToggle } from "@/components/seefood/youtube-modal"
 
 const PLATFORMS = ["doordash", "ubereats", "grubhub"] as const
 const PLATFORM_LABELS: Record<string, string> = {
@@ -76,6 +77,7 @@ export function StepResults({
   const [usedLiveData, setUsedLiveData] = useState(initialCache.current?.usedLiveData ?? false)
   const [agentProgress, setAgentProgress] = useState<Record<string, number>>({})
   const [traceLines, setTraceLines] = useState<{ agent: string; message: string }[]>([])
+  const [videoOpen, setVideoOpen] = useState(false)
 
   useEffect(() => {
     // Skip fetch if we have cached results from a previous search
@@ -228,6 +230,8 @@ export function StepResults({
   // Agent progress loading screen — only shown while no items have arrived yet
   if (isSearching && liveItems.length === 0) {
     return (
+      <>
+      <YoutubeModal open={videoOpen} onOpenChange={setVideoOpen} />
       <div className="flex flex-col items-center gap-6 px-1 py-16">
         <div className="flex flex-col items-center gap-2 text-center">
           <Spinner className="size-8 text-foreground" />
@@ -238,6 +242,8 @@ export function StepResults({
             Scraping live results from 3 platforms
           </p>
         </div>
+
+        <YoutubeModalToggle onClick={() => setVideoOpen(true)} />
 
         <div className="flex w-full flex-col gap-2">
           {PLATFORMS.map((platform) => {
@@ -309,6 +315,7 @@ export function StepResults({
           </Card>
         )}
       </div>
+      </>
     )
   }
 

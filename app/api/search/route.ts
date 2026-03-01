@@ -158,6 +158,7 @@ export async function POST(request: Request) {
       cuisine: string
       platforms?: string[]
       maxResults?: number
+      noItems?: number
     }
 
     if (!body.location || !body.cuisine) {
@@ -201,6 +202,7 @@ export async function POST(request: Request) {
           "--cuisine", body.cuisine,
           "--platforms", ...platforms,
           "--max-results", String(body.maxResults ?? 3),
+          "--no-items", String(body.noItems ?? 2),
         ]
 
         // Spread Railway env vars; only include BROWSER_USE_API_KEY if it is

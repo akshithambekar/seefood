@@ -50,6 +50,7 @@ async def run_doordash_agent(
     location: str = "New York, NY",
     cuisine: str = "pizza",
     max_results: int = 1,
+    no_items: int = 2,
 ) -> PlatformResults:
     browser_profile = make_browser_profile()
     llm = make_llm()
@@ -67,7 +68,7 @@ async def run_doordash_agent(
     6. Price range ("$", "$$", "$$$")
     7. Cuisine category
     8. Any badges shown on the card (e.g. "Top Rated", "Most Liked")
-    9. Click into the restaurant and find the top 2 most featured or popular menu items,
+    9. Click into the restaurant and find the top {no_items} most featured or popular menu items,
        collecting each item's name, price (e.g. "$13.99"), and a short description if shown.
        Then go back to the results list.
 
@@ -104,6 +105,7 @@ async def run_doordash_agent(
         flash_mode=True,
         extend_system_message=SPEED_PROMPT,
         output_model_schema=PlatformResults,
+        max_failures=3,
     )
 
     history = await agent.run()
@@ -117,6 +119,7 @@ if __name__ == "__main__":
     parser.add_argument("--location", default="New York, NY", help="Search location")
     parser.add_argument("--cuisine", default="pizza", help="Cuisine type")
     parser.add_argument("--max-results", type=int, default=5, help="Max restaurants")
+    parser.add_argument("--no-items", type=int, default=2, help="Menu items per restaurant")
     args = parser.parse_args()
 
     result = asyncio.run(
@@ -124,6 +127,7 @@ if __name__ == "__main__":
             location=args.location,
             cuisine=args.cuisine,
             max_results=args.max_results,
+            no_items=args.no_items,
         )
     )
     print(json.dumps(result.model_dump(), indent=2))

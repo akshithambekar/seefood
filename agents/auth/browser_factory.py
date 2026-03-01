@@ -83,7 +83,7 @@ def make_browser_profile() -> BrowserProfile:
     when available.
     """
     kwargs = dict(
-        minimum_wait_page_load_time=2,
+        minimum_wait_page_load_time=1,
         wait_between_actions=0.1,
         headless=_DEFAULT_HEADLESS,
     )
