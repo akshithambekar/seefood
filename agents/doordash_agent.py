@@ -16,7 +16,7 @@ load_dotenv()
 async def run_doordash_agent(
     location: str = "New York, NY",
     cuisine: str = "pizza",
-    max_results: int = 5,
+    max_results: int = 3,
 ) -> PlatformResults:
     browser = make_browser()  # loads auth_state.json if present
     llm = make_llm()
