@@ -4,9 +4,10 @@ import Image from "next/image"
 import { ArrowLeft, Clock, Star, Bot } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent } from "@/components/ui/card"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import type { FoodItem } from "@/lib/mock-data"
+import type { Preferences } from "@/components/seefood/step-preferences"
+import { buildReason } from "@/lib/reason-builder"
 
 interface StepDetailProps {
   item: FoodItem
@@ -14,6 +15,7 @@ interface StepDetailProps {
   onSelectTier: (index: number) => void
   onOrder: () => void
   onBack: () => void
+  preferences?: Preferences
 }
 
 export function StepDetail({
@@ -22,6 +24,7 @@ export function StepDetail({
   onSelectTier,
   onOrder,
   onBack,
+  preferences,
 }: StepDetailProps) {
   const selectedTier = item.costTiers[selectedTierIndex]
 
@@ -121,19 +124,22 @@ export function StepDetail({
         </RadioGroup>
       </div>
 
-      <Card className="py-0 shadow-none bg-secondary/50">
-        <CardContent className="flex flex-col gap-2 p-4">
-          <div className="flex items-center gap-2">
-            <Bot className="size-4 text-foreground" />
-            <h3 className="text-xs font-semibold text-foreground uppercase tracking-wide">
-              Agent Reasoning
-            </h3>
-          </div>
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            {item.agentReasoning}
-          </p>
-        </CardContent>
-      </Card>
+      <div className="flex flex-col gap-2 rounded-xl border border-border bg-secondary/50 p-4">
+        <div className="flex items-center gap-2">
+          <Bot className="size-4 text-foreground" />
+          <h3 className="text-xs font-semibold text-foreground uppercase tracking-wide">
+            Why we picked this
+          </h3>
+        </div>
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          {preferences && (
+            <span className="font-medium text-foreground/90">
+              {buildReason(item, preferences)}{" "}
+            </span>
+          )}
+          {item.agentReasoning}
+        </p>
+      </div>
 
       <Button
         onClick={onOrder}

@@ -353,6 +353,7 @@ export default function Home() {
               onSelectTier={setSelectedTierIndex}
               onOrder={goForward}
               onBack={goBack}
+              preferences={preferences}
             />
           )
         case 3:
@@ -431,6 +432,7 @@ export default function Home() {
             onSelectTier={setSelectedTierIndex}
             onOrder={goForward}
             onBack={goBack}
+            preferences={preferences}
           />
         )
       case 5:

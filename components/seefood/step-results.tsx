@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect, useMemo, useRef } from "react"
-import { ArrowLeft, SlidersHorizontal, X, Check, RotateCcw } from "lucide-react"
+import { ArrowLeft, SlidersHorizontal, X, Check, RotateCcw, Bot } from "lucide-react"
 import { Spinner } from "@/components/ui/spinner"
 import { Slider } from "@/components/ui/slider"
 import { Button } from "@/components/ui/button"
@@ -14,6 +14,7 @@ import { CategoryChip } from "@/components/seefood/category-chip"
 import type { FoodItem } from "@/lib/mock-data"
 import { foodItems as mockFoodItems, categories } from "@/lib/mock-data"
 import type { Preferences } from "@/components/seefood/step-preferences"
+import { buildReason } from "@/lib/reason-builder"
 
 const PLATFORMS = ["doordash", "ubereats", "grubhub"] as const
 const PLATFORM_LABELS: Record<string, string> = {
@@ -431,13 +432,20 @@ export function StepResults({
 
       <div className="flex flex-col gap-3 pb-4">
         {filteredAndScoredItems.map((item, index) => (
-          <div key={item.id} className="relative">
+          <div key={item.id} className="relative flex flex-col rounded-xl overflow-hidden border border-border shadow-sm">
             {index === 0 && (
               <Badge className="absolute -top-1 -left-1 z-10 text-[10px] font-bold uppercase tracking-wider">
                 Best match
               </Badge>
             )}
-            <FoodCard item={item} onClick={onSelectItem} />
+            <FoodCard item={item} onClick={onSelectItem} borderless />
+            <div className="flex gap-2 border-t border-border/60 bg-secondary/40 px-3 py-2.5">
+              <Bot className="size-3 shrink-0 mt-[3px] text-muted-foreground/60" />
+              <p className="text-[11px] leading-relaxed text-muted-foreground">
+                <span className="font-medium text-foreground/80">{buildReason(item, preferences)}</span>
+                {" "}{item.agentReasoning}
+              </p>
+            </div>
           </div>
         ))}
         {filteredAndScoredItems.length === 0 && (

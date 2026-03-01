@@ -59,7 +59,7 @@ export const foodItems: FoodItem[] = [
     category: "pizza",
     image: "/images/food-pizza.jpg",
     agentReasoning:
-      "Highest-rated pizza within 2 miles. 98% positive reviews mention the authentic Neapolitan crust. Price-to-quality ratio is excellent compared to 4 other pizza options nearby.",
+      "Authentic Neapolitan crust loved by 98% of reviewers, and the price-to-quality ratio beats every other pizza option within 2 miles.",
     platform: "doordash",
     costTiers: [
       { name: "Classic", price: 18.5, description: "10-inch margherita" },
@@ -85,7 +85,7 @@ export const foodItems: FoodItem[] = [
     category: "sushi",
     image: "/images/food-sushi.jpg",
     agentReasoning:
-      "Top-rated sushi restaurant in your area. Fish is sourced daily from Tsukiji market suppliers. 35-minute delivery is the fastest among premium sushi options.",
+      "Fish sourced daily from Tsukiji market suppliers — the fastest premium sushi delivery at 35 min.",
     platform: "ubereats",
     costTiers: [
       { name: "Standard", price: 28.0, description: "12-piece platter" },
@@ -111,7 +111,7 @@ export const foodItems: FoodItem[] = [
     category: "burgers",
     image: "/images/food-burger.jpg",
     agentReasoning:
-      "Best value burger option with the fastest delivery time. The smash technique creates an incredible crust. Fries included in the base price unlike competitors.",
+      "Smash technique creates an incredible crust, and fries are included at the base price — unlike most competitors.",
     platform: "grubhub",
     costTiers: [
       {
@@ -145,7 +145,7 @@ export const foodItems: FoodItem[] = [
     category: "thai",
     image: "/images/food-thai.jpg",
     agentReasoning:
-      "Authentic Thai cooking with imported ingredients. The wok hei (charred flavor) sets this apart from 3 other Thai restaurants in the area. Generous shrimp portions.",
+      "Wok hei (that smoky char) sets it apart from 3 other Thai spots nearby, with noticeably generous shrimp portions.",
     platform: "doordash",
     costTiers: [
       { name: "Regular", price: 19.0, description: "Standard portion" },
@@ -175,7 +175,7 @@ export const foodItems: FoodItem[] = [
     category: "healthy",
     image: "/images/food-salad.jpg",
     agentReasoning:
-      "Best healthy option matching your preferences. Locally sourced organic ingredients. Highest protein content among vegan bowls in the area at 22g per serving.",
+      "Locally sourced organic ingredients and the highest protein content among vegan bowls nearby — 22g per serving.",
     platform: "ubereats",
     costTiers: [
       { name: "Bowl", price: 15.5, description: "Standard bowl" },
@@ -205,7 +205,7 @@ export const foodItems: FoodItem[] = [
     category: "mexican",
     image: "/images/food-tacos.jpg",
     agentReasoning:
-      "Authentic street-style tacos at the best price point. Tortillas are made fresh in-house. Al pastor is marinated for 24 hours. Great value at under $5 per taco.",
+      "Tortillas made fresh in-house and al pastor marinated for 24 hours — under $5 per taco.",
     platform: "grubhub",
     costTiers: [
       { name: "Trio", price: 14.0, description: "3 tacos" },
@@ -235,7 +235,7 @@ export const foodItems: FoodItem[] = [
     category: "indian",
     image: "/images/food-curry.jpg",
     agentReasoning:
-      "Most popular Indian dish in the area with 412 reviews. The sauce is made from scratch daily with 18 spices. Naan is baked in a traditional tandoor oven.",
+      "Sauce made from scratch daily with 18 spices, naan baked in a traditional tandoor — the most-reviewed Indian dish in your area.",
     platform: "doordash",
     costTiers: [
       {
@@ -269,7 +269,7 @@ export const foodItems: FoodItem[] = [
     category: "ramen",
     image: "/images/food-ramen.jpg",
     agentReasoning:
-      "The 18-hour broth is the richest in the area. Noodles are made fresh daily. The soft-boiled egg is consistently perfect based on 94% of reviews mentioning it.",
+      "18-hour broth, fresh daily noodles — 94% of reviews specifically call out the perfectly soft-boiled egg.",
     platform: "ubereats",
     costTiers: [
       { name: "Regular", price: 16.5, description: "Standard bowl" },
@@ -299,7 +299,7 @@ export const foodItems: FoodItem[] = [
     category: "pasta",
     image: "/images/food-pasta.jpg",
     agentReasoning:
-      "Premium pasta option with real truffle (not oil). Hand-rolled pasta sets it apart from other Italian spots. The mushroom medley includes porcini, shiitake, and oyster.",
+      "Real truffle (not oil), hand-rolled pasta, and a porcini-shiitake-oyster mushroom medley set it apart from every other Italian spot nearby.",
     platform: "grubhub",
     costTiers: [
       { name: "Regular", price: 24.0, description: "Single portion" },
@@ -329,7 +329,7 @@ export const foodItems: FoodItem[] = [
     category: "poke",
     image: "/images/food-poke.jpg",
     agentReasoning:
-      "Freshest poke in the area - tuna is delivered twice daily. Generous portion size compared to competitors. The ponzu sauce is house-made with yuzu.",
+      "Tuna delivered twice daily, generous portions, and a house-made yuzu ponzu — freshest poke in the area.",
     platform: "doordash",
     costTiers: [
       { name: "Regular", price: 17.0, description: "Standard bowl" },

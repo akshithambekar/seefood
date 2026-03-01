@@ -8,13 +8,18 @@ import type { FoodItem } from "@/lib/mock-data"
 interface FoodCardProps {
   item: FoodItem
   onClick: (item: FoodItem) => void
+  borderless?: boolean
 }
 
-export function FoodCard({ item, onClick }: FoodCardProps) {
+export function FoodCard({ item, onClick, borderless }: FoodCardProps) {
   return (
     <button
       onClick={() => onClick(item)}
-      className="flex gap-4 rounded-xl border border-border bg-card p-3 text-left transition-all hover:shadow-md active:scale-[0.98] w-full"
+      className={`flex gap-4 p-3 text-left transition-all active:scale-[0.98] w-full bg-card ${
+        borderless
+          ? "hover:bg-secondary/30"
+          : "rounded-xl border border-border hover:shadow-md"
+      }`}
     >
       <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-lg">
         <Image
