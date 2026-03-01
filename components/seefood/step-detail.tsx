@@ -4,6 +4,7 @@ import Image from "next/image"
 import { ArrowLeft, Clock, Star, Bot } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import type { FoodItem } from "@/lib/mock-data"
 
@@ -27,14 +28,15 @@ export function StepDetail({
   return (
     <div className="flex flex-col gap-6 px-1">
       <div className="pt-4">
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={onBack}
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors w-fit -ml-1 mb-3"
-          aria-label="Go back"
+          className="-ml-2 mb-3 gap-1.5 text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
           Back
-        </button>
+        </Button>
       </div>
 
       <div className="relative -mx-1 aspect-[16/10] overflow-hidden rounded-2xl">
@@ -119,17 +121,19 @@ export function StepDetail({
         </RadioGroup>
       </div>
 
-      <div className="flex flex-col gap-2 rounded-xl border border-border bg-secondary/50 p-4">
-        <div className="flex items-center gap-2">
-          <Bot className="size-4 text-foreground" />
-          <h3 className="text-xs font-semibold text-foreground uppercase tracking-wide">
-            Agent Reasoning
-          </h3>
-        </div>
-        <p className="text-sm text-muted-foreground leading-relaxed">
-          {item.agentReasoning}
-        </p>
-      </div>
+      <Card className="py-0 shadow-none bg-secondary/50">
+        <CardContent className="flex flex-col gap-2 p-4">
+          <div className="flex items-center gap-2">
+            <Bot className="size-4 text-foreground" />
+            <h3 className="text-xs font-semibold text-foreground uppercase tracking-wide">
+              Agent Reasoning
+            </h3>
+          </div>
+          <p className="text-sm text-muted-foreground leading-relaxed">
+            {item.agentReasoning}
+          </p>
+        </CardContent>
+      </Card>
 
       <Button
         onClick={onOrder}

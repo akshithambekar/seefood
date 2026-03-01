@@ -4,6 +4,8 @@ import { ArrowLeft } from "lucide-react"
 import { Slider } from "@/components/ui/slider"
 import { Switch } from "@/components/ui/switch"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
 
 export type Preferences = {
   maxPrice: number
@@ -163,15 +165,15 @@ function PreferenceRow({
   onWeightChange: (v: number) => void
 }) {
   return (
-    <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-4">
-      {/* Preference value control */}
-      <div className="flex flex-col gap-2.5">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-foreground">{label}</span>
-          <span className="text-sm font-medium tabular-nums text-foreground">
-            {valueDisplay}
-          </span>
-        </div>
+    <Card className="py-0 shadow-none">
+      <CardContent className="flex flex-col gap-4 p-4">
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center justify-between">
+            <Label className="text-sm font-semibold">{label}</Label>
+            <span className="text-sm font-medium tabular-nums text-foreground">
+              {valueDisplay}
+            </span>
+          </div>
         <Slider
           value={[sliderValue]}
           onValueChange={([v]) => onSliderChange(v)}
@@ -181,10 +183,9 @@ function PreferenceRow({
         />
       </div>
 
-      {/* Weight / importance control */}
-      <div className="flex flex-col gap-2">
-        <div className="flex items-center justify-between">
-          <span className="text-xs text-muted-foreground">Importance</span>
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-muted-foreground">Importance</span>
           <span className="text-xs">
             <WeightLabel value={weight} />
           </span>
@@ -206,9 +207,10 @@ function PreferenceRow({
               )
             })}
           </div>
+          </div>
         </div>
-      </div>
-    </div>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -235,14 +237,15 @@ export function StepPreferences({
     <div className="flex flex-col gap-6 px-1">
       {/* Header */}
       <div className="flex flex-col gap-2 pt-4">
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={onBack}
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors w-fit -ml-1 mb-2"
-          aria-label="Go back"
+          className="-ml-2 mb-2 gap-1.5 text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
           Back
-        </button>
+        </Button>
         <h1 className="text-3xl font-bold tracking-tight text-foreground text-balance">
           What matters to you?
         </h1>
@@ -303,9 +306,9 @@ export function StepPreferences({
             </span>
           )}
         </div>
-        <div className="flex flex-col gap-0 rounded-xl border border-border bg-card overflow-hidden">
+        <Card className="py-0 shadow-none overflow-hidden">
           {dietaryFlags.map((flag, i) => (
-            <label
+            <Label
               key={flag.key}
               className={`flex items-center justify-between px-4 py-3.5 cursor-pointer transition-colors hover:bg-secondary ${
                 i < dietaryFlags.length - 1 ? "border-b border-border" : ""
@@ -318,9 +321,9 @@ export function StepPreferences({
                 checked={preferences.dietary[flag.key]}
                 onCheckedChange={() => toggleDietary(flag.key)}
               />
-            </label>
+            </Label>
           ))}
-        </div>
+        </Card>
       </div>
 
       {/* Continue */}

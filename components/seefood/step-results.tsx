@@ -5,6 +5,10 @@ import { ArrowLeft, SlidersHorizontal, X, Check } from "lucide-react"
 import { Spinner } from "@/components/ui/spinner"
 import { Slider } from "@/components/ui/slider"
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Card, CardContent } from "@/components/ui/card"
+import { Label } from "@/components/ui/label"
+import { Progress } from "@/components/ui/progress"
 import { FoodCard } from "@/components/seefood/food-card"
 import { CategoryChip } from "@/components/seefood/category-chip"
 import type { FoodItem } from "@/lib/mock-data"
@@ -206,32 +210,34 @@ export function StepResults({
             const done = platform in agentProgress
             const count = agentProgress[platform]
             return (
-              <div
+              <Card
                 key={platform}
-                className={`flex items-center gap-3 rounded-xl border p-3.5 transition-all duration-500 ${
+                className={`py-0 shadow-none transition-all duration-500 ${
                   done
                     ? "border-foreground/20 bg-secondary"
-                    : "border-border bg-card opacity-60"
+                    : "opacity-60"
                 }`}
               >
-                <div className="size-5 shrink-0">
-                  {done ? (
-                    <div className="flex size-5 items-center justify-center rounded-full bg-primary animate-in zoom-in-50 duration-200">
-                      <Check className="size-3 text-primary-foreground" />
-                    </div>
-                  ) : (
-                    <Spinner className="size-4 text-muted-foreground" />
-                  )}
-                </div>
-                <span className="text-sm font-medium text-foreground">
-                  {PLATFORM_LABELS[platform]}
-                </span>
-                {done && (
-                  <span className="ml-auto text-xs text-muted-foreground">
-                    {count} {count === 1 ? "restaurant" : "restaurants"}
+                <CardContent className="flex items-center gap-3 p-3.5">
+                  <div className="size-5 shrink-0">
+                    {done ? (
+                      <div className="flex size-5 items-center justify-center rounded-full bg-primary animate-in zoom-in-50 duration-200">
+                        <Check className="size-3 text-primary-foreground" />
+                      </div>
+                    ) : (
+                      <Spinner className="size-4 text-muted-foreground" />
+                    )}
+                  </div>
+                  <span className="text-sm font-medium text-foreground">
+                    {PLATFORM_LABELS[platform]}
                   </span>
-                )}
-              </div>
+                  {done && (
+                    <span className="ml-auto text-xs text-muted-foreground">
+                      {count} {count === 1 ? "restaurant" : "restaurants"}
+                    </span>
+                  )}
+                </CardContent>
+              </Card>
             )
           })}
         </div>
@@ -241,16 +247,11 @@ export function StepResults({
             <span>{completedCount} / {totalPlatforms} agents done</span>
             <span>{Math.round((completedCount / totalPlatforms) * 100)}%</span>
           </div>
-          <div className="h-1 w-full overflow-hidden rounded-full bg-secondary">
-            <div
-              className="h-1 rounded-full bg-foreground transition-all duration-500 ease-out"
-              style={{ width: `${(completedCount / totalPlatforms) * 100}%` }}
-            />
-          </div>
+          <Progress value={(completedCount / totalPlatforms) * 100} className="h-1" />
         </div>
 
         {traceLines.length > 0 && (
-          <div className="w-full rounded-xl border border-border bg-card overflow-hidden">
+          <Card className="w-full py-0 shadow-none overflow-hidden">
             <div className="flex items-center gap-2 border-b border-border px-3 py-2">
               <div className="flex gap-1">
                 <div className="size-2 rounded-full bg-muted-foreground/30" />
@@ -261,7 +262,7 @@ export function StepResults({
                 Agent reasoning
               </span>
             </div>
-            <div className="flex flex-col gap-0.5 p-2.5 font-mono text-[11px] leading-relaxed">
+            <CardContent className="flex flex-col gap-0.5 p-2.5 font-mono text-[11px] leading-relaxed">
               {traceLines.slice(-8).map((line, i) => (
                 <div key={i} className="flex gap-2 min-w-0">
                   <span className="shrink-0 w-16 truncate text-muted-foreground/60">
@@ -270,8 +271,8 @@ export function StepResults({
                   <span className="text-foreground/75 truncate">{line.message}</span>
                 </div>
               ))}
-            </div>
-          </div>
+            </CardContent>
+          </Card>
         )}
       </div>
     )
@@ -282,14 +283,15 @@ export function StepResults({
     <>
     <div className="flex flex-col gap-4 px-1">
       <div className="flex flex-col gap-2 pt-4">
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={onBack}
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors w-fit -ml-1 mb-1"
-          aria-label="Go back"
+          className="-ml-2 mb-1 gap-1.5 text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
           Back
-        </button>
+        </Button>
         <div className="flex items-center justify-between">
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             {filteredAndScoredItems.length} results found
@@ -312,78 +314,80 @@ export function StepResults({
       </div>
 
       {showFilters && (
-        <div className="flex flex-col gap-5 rounded-xl border border-border bg-card p-4 animate-in fade-in-0 slide-in-from-top-2 duration-200">
-          <div className="flex items-center justify-between">
-            <p className="text-sm font-semibold text-foreground">
-              Refine Results
-            </p>
-            <button
-              onClick={() => setShowFilters(false)}
-              className="text-muted-foreground hover:text-foreground"
-              aria-label="Close filters"
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-
-          <div className="flex flex-col gap-2">
+        <Card className="py-0 shadow-none animate-in fade-in-0 slide-in-from-top-2 duration-200">
+          <CardContent className="flex flex-col gap-5 p-4">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-muted-foreground">
-                Max Price
-              </label>
-              <span className="text-xs font-semibold text-foreground">
-                ${maxPrice}
-              </span>
+              <p className="text-sm font-semibold text-foreground">
+                Refine Results
+              </p>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7"
+                onClick={() => setShowFilters(false)}
+              >
+                <X className="size-4" />
+              </Button>
             </div>
-            <Slider
-              value={[maxPrice]}
-              onValueChange={([v]) => setMaxPrice(v)}
-              min={5}
-              max={70}
-              step={5}
-            />
-          </div>
 
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-muted-foreground">
-                Max Delivery Time
-              </label>
-              <span className="text-xs font-semibold text-foreground">
-                {maxDelivery} min
-              </span>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs text-muted-foreground">
+                  Max Price
+                </Label>
+                <span className="text-xs font-semibold text-foreground">
+                  ${maxPrice}
+                </span>
+              </div>
+              <Slider
+                value={[maxPrice]}
+                onValueChange={([v]) => setMaxPrice(v)}
+                min={5}
+                max={70}
+                step={5}
+              />
             </div>
-            <Slider
-              value={[maxDelivery]}
-              onValueChange={([v]) => setMaxDelivery(v)}
-              min={10}
-              max={60}
-              step={5}
-            />
-          </div>
 
-          <div className="flex flex-col gap-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-muted-foreground">
-                Min Rating
-              </label>
-              <span className="text-xs font-semibold text-foreground">
-                {minRating > 0 ? `${minRating}+` : "Any"}
-              </span>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs text-muted-foreground">
+                  Max Delivery Time
+                </Label>
+                <span className="text-xs font-semibold text-foreground">
+                  {maxDelivery} min
+                </span>
+              </div>
+              <Slider
+                value={[maxDelivery]}
+                onValueChange={([v]) => setMaxDelivery(v)}
+                min={10}
+                max={60}
+                step={5}
+              />
             </div>
-            <Slider
-              value={[minRating]}
-              onValueChange={([v]) => setMinRating(v)}
-              min={0}
-              max={5}
-              step={0.5}
-            />
-          </div>
 
-          <div className="flex flex-col gap-2">
-            <label className="text-xs font-medium text-muted-foreground">
-              Category
-            </label>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs text-muted-foreground">
+                  Min Rating
+                </Label>
+                <span className="text-xs font-semibold text-foreground">
+                  {minRating > 0 ? `${minRating}+` : "Any"}
+                </span>
+              </div>
+              <Slider
+                value={[minRating]}
+                onValueChange={([v]) => setMinRating(v)}
+                min={0}
+                max={5}
+                step={0.5}
+              />
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <Label className="text-xs text-muted-foreground">
+                Category
+              </Label>
             <div className="flex flex-wrap gap-1.5">
               <CategoryChip
                 label="All"
@@ -404,16 +408,17 @@ export function StepResults({
               ))}
             </div>
           </div>
-        </div>
+          </CardContent>
+        </Card>
       )}
 
       <div className="flex flex-col gap-3 pb-4">
         {filteredAndScoredItems.map((item, index) => (
           <div key={item.id} className="relative">
             {index === 0 && (
-              <div className="absolute -top-1 -left-1 z-10 rounded-md bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground uppercase tracking-wider">
+              <Badge className="absolute -top-1 -left-1 z-10 text-[10px] font-bold uppercase tracking-wider">
                 Best match
-              </div>
+              </Badge>
             )}
             <FoodCard item={item} onClick={onSelectItem} />
           </div>

@@ -3,6 +3,10 @@
 import { useState, useEffect, useCallback } from "react"
 import { CreditCard, CheckCircle, AlertTriangle, Eye, EyeOff, Loader2, X, Copy, Check, WifiOff, Wifi } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert"
 import {
   Dialog,
   DialogContent,
@@ -261,106 +265,112 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
         </p>
       </div>
 
-      {/* Saved card summary or change link */}
       {savedCard?.hasCard && !showForm && (
-        <div className="rounded-xl border border-border bg-card p-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex size-9 items-center justify-center rounded-lg bg-foreground/5">
-              <CreditCard className="size-4 text-foreground" />
+        <Card className="py-0 shadow-none">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex items-center gap-3">
+              <div className="flex size-9 items-center justify-center rounded-lg bg-foreground/5">
+                <CreditCard className="size-4 text-foreground" />
+              </div>
+              <div>
+                <p className="text-sm font-medium">{savedCard.label ?? `Card •••• ${savedCard.last4}`}</p>
+                <p className="text-xs text-muted-foreground">•••• •••• •••• {savedCard.last4}</p>
+              </div>
             </div>
-            <div>
-              <p className="text-sm font-medium">{savedCard.label ?? `Card •••• ${savedCard.last4}`}</p>
-              <p className="text-xs text-muted-foreground">•••• •••• •••• {savedCard.last4}</p>
+            <div className="flex items-center gap-1">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-xs text-muted-foreground"
+                onClick={() => setShowForm(true)}
+              >
+                Change
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7 text-muted-foreground hover:text-destructive"
+                onClick={handleDeleteCard}
+              >
+                <X className="size-3.5" />
+              </Button>
             </div>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={() => setShowForm(true)}
-              className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-            >
-              Change
-            </button>
-            <button onClick={handleDeleteCard} className="text-muted-foreground hover:text-destructive transition-colors">
-              <X className="size-3.5" />
-            </button>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Card input form */}
       {showForm && (
         <form onSubmit={handleSaveCard} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Card number</label>
-            <input
+            <Label className="text-xs text-muted-foreground">Card number</Label>
+            <Input
               type="text"
               inputMode="numeric"
               placeholder="1234 5678 9012 3456"
               value={form.card_number}
               onChange={(e) => handleFormChange("card_number", formatCardNumber(e.target.value))}
               required
-              className="rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-foreground transition-colors"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Expiry (MM/YY)</label>
-              <input
+              <Label className="text-xs text-muted-foreground">Expiry (MM/YY)</Label>
+              <Input
                 type="text"
                 inputMode="numeric"
                 placeholder="MM/YY"
                 value={form.expiry}
                 onChange={(e) => handleFormChange("expiry", formatExpiry(e.target.value))}
                 required
-                className="rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-foreground transition-colors"
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-muted-foreground">CVV</label>
+              <Label className="text-xs text-muted-foreground">CVV</Label>
               <div className="relative">
-                <input
+                <Input
                   type={showCvv ? "text" : "password"}
                   inputMode="numeric"
                   placeholder="123"
                   value={form.cvv}
                   onChange={(e) => handleFormChange("cvv", e.target.value.replace(/\D/g, "").slice(0, 4))}
                   required
-                  className="w-full rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-foreground transition-colors pr-9"
+                  className="pr-9"
                 />
-                <button
+                <Button
                   type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute right-1 top-1/2 -translate-y-1/2 size-7"
                   onClick={() => setShowCvv((v) => !v)}
-                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
                 >
                   {showCvv ? <EyeOff className="size-3.5" /> : <Eye className="size-3.5" />}
-                </button>
+                </Button>
               </div>
             </div>
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Cardholder name</label>
-            <input
+            <Label className="text-xs text-muted-foreground">Cardholder name</Label>
+            <Input
               type="text"
               placeholder="Jane Smith"
               value={form.cardholder_name}
               onChange={(e) => handleFormChange("cardholder_name", e.target.value)}
               required
-              className="rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-foreground transition-colors"
             />
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-medium text-muted-foreground">Billing ZIP</label>
-            <input
+            <Label className="text-xs text-muted-foreground">Billing ZIP</Label>
+            <Input
               type="text"
               inputMode="numeric"
               placeholder="10001"
               value={form.billing_zip}
               onChange={(e) => handleFormChange("billing_zip", e.target.value.replace(/\D/g, "").slice(0, 10))}
               required
-              className="rounded-lg border border-border bg-background px-3 py-2.5 text-sm outline-none focus:border-foreground transition-colors"
             />
           </div>
 
@@ -393,35 +403,30 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
         </form>
       )}
 
-      {/* Worker connection status */}
-      <div className="flex flex-col gap-3">
-        {workerConnected ? (
-          <div className="flex items-center gap-2.5 rounded-xl border border-green-500/30 bg-green-500/5 px-4 py-3">
-            <Wifi className="size-4 shrink-0 text-green-600" />
-            <p className="text-sm text-green-700 dark:text-green-400">
-              Worker connected
+      {workerConnected ? (
+        <Alert className="border-green-500/30 bg-green-500/5">
+          <Wifi className="size-4 text-green-600" />
+          <AlertTitle className="text-green-700 dark:text-green-400">
+            Worker connected
+          </AlertTitle>
+        </Alert>
+      ) : (
+        <Alert className="border-amber-500/40 bg-amber-500/5">
+          <WifiOff className="size-4 text-amber-600" />
+          <AlertTitle className="text-amber-800 dark:text-amber-400">
+            Local worker not connected
+          </AlertTitle>
+          <AlertDescription className="text-amber-700 dark:text-amber-500">
+            <p>
+              To place orders, run the worker on your machine. It uses your local browser cookies to
+              authenticate with {platformName}.
             </p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3 rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
-            <div className="flex items-start gap-2.5">
-              <WifiOff className="size-4 shrink-0 text-amber-600 mt-0.5" />
-              <div className="flex flex-col gap-1">
-                <p className="text-sm font-medium text-amber-800 dark:text-amber-400">
-                  Local worker not connected
-                </p>
-                <p className="text-xs text-amber-700 dark:text-amber-500">
-                  To place orders, run the worker on your machine. It uses your local browser cookies to
-                  authenticate with {platformName}.
-                </p>
-              </div>
-            </div>
             <Button
               variant="outline"
               size="sm"
               disabled={generatingToken}
               onClick={handleGenerateToken}
-              className="w-fit border-amber-500/40 text-amber-800 dark:text-amber-400 hover:bg-amber-500/10"
+              className="mt-2 w-fit border-amber-500/40 text-amber-800 dark:text-amber-400 hover:bg-amber-500/10"
             >
               {generatingToken ? (
                 <span className="flex items-center gap-2">
@@ -432,45 +437,37 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
                 "Generate worker token"
               )}
             </Button>
-          </div>
-        )}
-      </div>
+          </AlertDescription>
+        </Alert>
+      )}
 
-      {/* Platform auth status */}
-      <div className="flex flex-col gap-3">
-        {authStatus?.loggedIn ? (
-          <div className="flex items-center gap-2.5 rounded-xl border border-green-500/30 bg-green-500/5 px-4 py-3">
-            <CheckCircle className="size-4 shrink-0 text-green-600" />
-            <p className="text-sm text-green-700 dark:text-green-400">
-              Logged into {platformName} ✓
+      {authStatus?.loggedIn ? (
+        <Alert className="border-green-500/30 bg-green-500/5">
+          <CheckCircle className="size-4 text-green-600" />
+          <AlertTitle className="text-green-700 dark:text-green-400">
+            Logged into {platformName} ✓
+          </AlertTitle>
+        </Alert>
+      ) : (
+        <Alert className="border-amber-500/40 bg-amber-500/5">
+          <AlertTriangle className="size-4 text-amber-600" />
+          <AlertTitle className="text-amber-800 dark:text-amber-400">
+            Agent needs {platformName} login
+          </AlertTitle>
+          <AlertDescription className="text-amber-700 dark:text-amber-500">
+            <p>
+              Run this command on your machine to authenticate your agent:
             </p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-3 rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
-            <div className="flex items-start gap-2.5">
-              <AlertTriangle className="size-4 shrink-0 text-amber-600 mt-0.5" />
-              <div className="flex flex-col gap-1">
-                <p className="text-sm font-medium text-amber-800 dark:text-amber-400">
-                  Agent needs {platformName} login
-                </p>
-                <p className="text-xs text-amber-700 dark:text-amber-500">
-                  Run this command on your machine to authenticate your agent:
-                </p>
-                <code className="mt-1 block rounded-md bg-amber-500/10 px-2.5 py-1.5 text-xs font-mono text-amber-900 dark:text-amber-300 break-all">
-                  python agents/auth/setup_auth.py --platforms {item.platform}
-                </code>
-                <p className="mt-1 text-xs text-amber-700 dark:text-amber-500">
-                  After running it, click below to verify.
-                </p>
-              </div>
-            </div>
-
+            <code className="mt-1 block rounded-md bg-amber-500/10 px-2.5 py-1.5 text-xs font-mono text-amber-900 dark:text-amber-300 break-all">
+              python agents/auth/setup_auth.py --platforms {item.platform}
+            </code>
+            <p className="mt-1">After running it, click below to verify.</p>
             <Button
               variant="outline"
               size="sm"
               disabled={checkingAuth}
               onClick={handleConfirmLogin}
-              className="w-fit border-amber-500/40 text-amber-800 dark:text-amber-400 hover:bg-amber-500/10"
+              className="mt-2 w-fit border-amber-500/40 text-amber-800 dark:text-amber-400 hover:bg-amber-500/10"
             >
               {checkingAuth ? (
                 <span className="flex items-center gap-2">
@@ -478,18 +475,17 @@ export function StepPayment({ item, tierIndex, location, onNext, onBack }: StepP
                   Checking…
                 </span>
               ) : (
-                "I&apos;m now logged in"
+                "I'm now logged in"
               )}
             </Button>
-
             {userConfirmedLogin && !authStatus?.loggedIn && (
-              <p className="text-xs text-amber-700 dark:text-amber-500">
+              <p className="mt-1">
                 Still not detected — you can continue anyway if you&apos;re sure you&apos;re logged in.
               </p>
             )}
-          </div>
-        )}
-      </div>
+          </AlertDescription>
+        </Alert>
+      )}
 
       {/* Navigation */}
       <div className="flex gap-3 pt-2">

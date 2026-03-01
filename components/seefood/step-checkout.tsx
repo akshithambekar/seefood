@@ -5,6 +5,8 @@ import { Check, AlertCircle } from "lucide-react"
 import { Spinner } from "@/components/ui/spinner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert"
 import { AgentCardVisual } from "@/components/seefood/agent-card-visual"
 import { agentCheckoutSteps } from "@/lib/mock-data"
 import type { FoodItem } from "@/lib/mock-data"
@@ -156,61 +158,63 @@ export function StepCheckout({ item, tierIndex, location, onComplete, onError, o
           const isPending = i > currentStep
 
           return (
-            <div
+            <Card
               key={step}
-              className={`flex items-center gap-3 rounded-xl border p-4 transition-all duration-300 ${
+              className={`py-0 shadow-none transition-all duration-300 ${
                 orderError
-                  ? "border-destructive/30 bg-card opacity-50"
+                  ? "border-destructive/30 opacity-50"
                   : isCompleted
                     ? "border-foreground/20 bg-secondary"
                     : isActive
-                      ? "border-foreground bg-card shadow-sm"
-                      : "border-border bg-card opacity-40"
+                      ? "border-foreground shadow-sm"
+                      : "opacity-40"
               }`}
             >
-              <div className="flex size-6 shrink-0 items-center justify-center">
-                {isCompleted ? (
-                  <div className="flex size-6 items-center justify-center rounded-full bg-primary animate-in zoom-in-50 duration-200">
-                    <Check className="size-3.5 text-primary-foreground" />
-                  </div>
-                ) : isActive && !orderError ? (
-                  <Spinner className="size-5 text-foreground" />
-                ) : (
-                  <div className="size-2 rounded-full bg-muted-foreground/30" />
-                )}
-              </div>
-              <p
-                className={`text-sm transition-colors ${
-                  isPending
-                    ? "text-muted-foreground"
-                    : "text-foreground font-medium"
-                }`}
-              >
-                {isCompleted
-                  ? step.replace("...", "").replace("Agent o", "O").replace("agent", "Agent")
-                  : step}
-              </p>
-            </div>
+              <CardContent className="flex items-center gap-3 p-4">
+                <div className="flex size-6 shrink-0 items-center justify-center">
+                  {isCompleted ? (
+                    <div className="flex size-6 items-center justify-center rounded-full bg-primary animate-in zoom-in-50 duration-200">
+                      <Check className="size-3.5 text-primary-foreground" />
+                    </div>
+                  ) : isActive && !orderError ? (
+                    <Spinner className="size-5 text-foreground" />
+                  ) : (
+                    <div className="size-2 rounded-full bg-muted-foreground/30" />
+                  )}
+                </div>
+                <p
+                  className={`text-sm transition-colors ${
+                    isPending
+                      ? "text-muted-foreground"
+                      : "text-foreground font-medium"
+                  }`}
+                >
+                  {isCompleted
+                    ? step.replace("...", "").replace("Agent o", "O").replace("agent", "Agent")
+                    : step}
+                </p>
+              </CardContent>
+            </Card>
           )
         })}
       </div>
 
       {orderError && (
-        <div className="flex w-full flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
-          <div className="flex items-center gap-2">
-            <AlertCircle className="size-4 text-destructive" />
-            <p className="text-sm font-medium text-destructive">Error</p>
-          </div>
-          <p className="text-sm text-muted-foreground">{orderError}</p>
-          <Button
-            variant="outline"
-            size="sm"
-            className="w-fit"
-            onClick={onBack}
-          >
-            Try Again
-          </Button>
-        </div>
+        <Alert variant="destructive" className="w-full">
+          <AlertCircle className="size-4" />
+          <AlertTitle>Error</AlertTitle>
+          <AlertDescription className="flex flex-col gap-3">
+            <p>{orderError}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="w-fit"
+              onClick={onBack}
+            >
+              Try Again
+            </Button>
+          </AlertDescription>
+        </Alert>
       )}
 
       <div className="flex items-center gap-3">

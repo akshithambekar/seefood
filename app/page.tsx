@@ -124,7 +124,6 @@ export default function Home() {
           if (allFacts.length === 0) return
 
           setIsReturningUser(true)
-          setStarted(true)
 
           const parsed = parsePreferencesFromProfile(allFacts)
           if (parsed) setPreferences(parsed)

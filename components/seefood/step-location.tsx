@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react"
 import { MapPin, Navigation, ArrowLeft, Loader2 } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
 
 interface Prediction {
   description: string
@@ -117,14 +118,15 @@ export function StepLocation({
   return (
     <div className="flex flex-col gap-8 px-1">
       <div className="flex flex-col gap-2 pt-4">
-        <button
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={onBack}
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors w-fit -ml-1 mb-2"
-          aria-label="Go back"
+          className="-ml-2 mb-2 gap-1.5 text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="size-4" />
           Back
-        </button>
+        </Button>
         <h1 className="text-3xl font-bold tracking-tight text-foreground">
           Where should we deliver?
         </h1>
@@ -169,29 +171,32 @@ export function StepLocation({
         )}
       </div>
 
-      <button
-        onClick={handleCurrentLocation}
-        disabled={geoLoading}
-        className="flex items-center gap-3 rounded-xl border border-border p-4 text-left transition-all hover:bg-secondary disabled:opacity-60"
+      <Card
+        role="button"
+        tabIndex={0}
+        onClick={!geoLoading ? handleCurrentLocation : undefined}
+        className={`py-0 shadow-none cursor-pointer transition-all hover:bg-secondary ${geoLoading ? "opacity-60" : ""}`}
       >
-        <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
-          {geoLoading ? (
-            <Loader2 className="size-4 text-foreground animate-spin" />
-          ) : (
-            <Navigation className="size-4 text-foreground" />
-          )}
-        </div>
-        <div>
-          <p className="text-sm font-semibold text-foreground">
-            Use current location
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {geoLoading
-              ? "Detecting your location..."
-              : "Allow location access to auto-detect"}
-          </p>
-        </div>
-      </button>
+        <CardContent className="flex items-center gap-3 p-4">
+          <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+            {geoLoading ? (
+              <Loader2 className="size-4 text-foreground animate-spin" />
+            ) : (
+              <Navigation className="size-4 text-foreground" />
+            )}
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-foreground">
+              Use current location
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {geoLoading
+                ? "Detecting your location..."
+                : "Allow location access to auto-detect"}
+            </p>
+          </div>
+        </CardContent>
+      </Card>
 
       <Button
         onClick={onContinue}

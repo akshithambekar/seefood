@@ -3,6 +3,8 @@
 import Image from "next/image"
 import { ArrowRight, Search, BarChart3, ShoppingCart } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { Separator } from "@/components/ui/separator"
 
 interface StepLandingProps {
   onStart: () => void
@@ -32,14 +34,14 @@ const steps = [
 const platforms = ["DoorDash", "Uber\u00a0Eats", "Grubhub"]
 
 const floatingFoods = [
-  { src: "/images/emoji-pizza.png",   alt: "Pizza",   top: "8%",  left: "31%",  size: 72,  bounceY: "-10px", duration: "3.4s", delay: "0s",   rotate: "-12deg" },
-  { src: "/images/emoji-sushi.png",   alt: "Sushi",   top: "10%", right: "27%", size: 64,  bounceY: "-7px",  duration: "3.8s", delay: "0.6s", rotate: "8deg" },
-  { src: "/images/emoji-thai.png",    alt: "Thai",    top: "34%", left: "30%",  size: 60,  bounceY: "-9px",  duration: "3.2s", delay: "1.2s", rotate: "6deg" },
-  { src: "/images/emoji-chinese.png", alt: "Chinese", top: "30%", right: "23%", size: 68,  bounceY: "-6px",  duration: "4.0s", delay: "0.3s", rotate: "-10deg" },
-  { src: "/images/emoji-indian.png",  alt: "Indian",  top: "58%", left: "31%",  size: 64,  bounceY: "-8px",  duration: "3.6s", delay: "0.9s", rotate: "14deg" },
-  { src: "/images/emoji-soup.png",    alt: "Soup",    top: "56%", right: "25%", size: 56,  bounceY: "-11px", duration: "3.0s", delay: "1.5s", rotate: "-6deg" },
-  { src: "/images/emoji-mexican.png", alt: "Mexican", top: "78%", right: "28%", size: 66,  bounceY: "-7px",  duration: "3.5s", delay: "0.4s", rotate: "10deg" },
-  { src: "/images/emoji-healthy.png", alt: "Healthy", top: "76%", left: "31%",  size: 58,  bounceY: "-9px",  duration: "3.9s", delay: "1.0s", rotate: "-8deg" },
+  { src: "/images/emoji-pizza.png",   alt: "Pizza",   top: "6%",  left: "50%", size: 72,  bounceY: "-10px", duration: "3.4s", delay: "0s",   rotate: "-12deg" },
+  { src: "/images/emoji-sushi.png",   alt: "Sushi",   top: "18%", left: "74%", size: 64,  bounceY: "-7px",  duration: "3.8s", delay: "0.6s", rotate: "8deg" },
+  { src: "/images/emoji-chinese.png", alt: "Chinese", top: "46%", left: "82%", size: 68,  bounceY: "-6px",  duration: "4.0s", delay: "0.3s", rotate: "-10deg" },
+  { src: "/images/emoji-soup.png",    alt: "Soup",    top: "74%", left: "74%", size: 56,  bounceY: "-11px", duration: "3.0s", delay: "1.5s", rotate: "-6deg" },
+  { src: "/images/emoji-mexican.png", alt: "Mexican", top: "88%", left: "50%", size: 66,  bounceY: "-7px",  duration: "3.5s", delay: "0.4s", rotate: "10deg" },
+  { src: "/images/emoji-healthy.png", alt: "Healthy", top: "74%", left: "26%", size: 58,  bounceY: "-9px",  duration: "3.9s", delay: "1.0s", rotate: "-8deg" },
+  { src: "/images/emoji-indian.png",  alt: "Indian",  top: "46%", left: "18%", size: 64,  bounceY: "-8px",  duration: "3.6s", delay: "0.9s", rotate: "14deg" },
+  { src: "/images/emoji-thai.png",    alt: "Thai",    top: "18%", left: "26%", size: 60,  bounceY: "-9px",  duration: "3.2s", delay: "1.2s", rotate: "6deg" },
 ]
 
 export function StepLanding({ onStart }: StepLandingProps) {
@@ -54,12 +56,11 @@ export function StepLanding({ onStart }: StepLandingProps) {
             className="pointer-events-none absolute animate-gentle-bounce hidden sm:block"
             style={{
               top: food.top,
-              left: "left" in food ? food.left : undefined,
-              right: "right" in food ? food.right : undefined,
+              left: food.left,
+              translate: "-50% -50%",
               "--bounce-y": food.bounceY,
               "--bounce-duration": food.duration,
               "--bounce-delay": food.delay,
-              transform: `rotate(${food.rotate})`,
             } as React.CSSProperties}
           >
             <Image
@@ -68,21 +69,13 @@ export function StepLanding({ onStart }: StepLandingProps) {
               width={food.size}
               height={food.size}
               className="opacity-80"
+              style={{ transform: `rotate(${food.rotate})` }}
               draggable={false}
             />
           </div>
         ))}
 
         <div className="relative z-10 flex flex-col items-center gap-4 px-6 text-center max-w-lg mx-auto">
-          <Image
-            src="/images/logo-hotdog.png"
-            alt="SeeFood logo"
-            width={80}
-            height={80}
-            className="mb-2"
-            draggable={false}
-            priority
-          />
           <h1 className="font-serif text-7xl tracking-tight text-foreground sm:text-8xl">
             SeeFood
           </h1>
@@ -125,7 +118,8 @@ export function StepLanding({ onStart }: StepLandingProps) {
       </section>
 
       {/* ── How it works ── */}
-      <section className="w-full border-t border-border bg-secondary/30">
+      <Separator />
+      <section className="w-full bg-secondary/30">
         <div className="mx-auto flex w-full max-w-lg flex-col gap-8 px-6 py-16">
           <div className="flex flex-col items-center gap-1 text-center">
             <h2 className="text-sm font-semibold uppercase tracking-widest text-muted-foreground">
@@ -135,32 +129,32 @@ export function StepLanding({ onStart }: StepLandingProps) {
 
           <div className="flex flex-col gap-5">
             {steps.map((step, i) => (
-              <div
-                key={step.title}
-                className="flex items-start gap-4 rounded-xl border border-border bg-card p-5"
-              >
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <span className="text-sm font-bold">{i + 1}</span>
-                </div>
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-center gap-2">
-                    <step.icon className="size-4 text-foreground" />
-                    <h3 className="text-sm font-semibold text-foreground">
-                      {step.title}
-                    </h3>
+              <Card key={step.title} className="py-0">
+                <CardContent className="flex items-start gap-4 p-5">
+                  <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+                    <span className="text-sm font-bold">{i + 1}</span>
                   </div>
-                  <p className="text-sm leading-relaxed text-muted-foreground">
-                    {step.description}
-                  </p>
-                </div>
-              </div>
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-2">
+                      <step.icon className="size-4 text-foreground" />
+                      <h3 className="text-sm font-semibold text-foreground">
+                        {step.title}
+                      </h3>
+                    </div>
+                    <p className="text-sm leading-relaxed text-muted-foreground">
+                      {step.description}
+                    </p>
+                  </div>
+                </CardContent>
+              </Card>
             ))}
           </div>
         </div>
       </section>
 
       {/* ── Platforms ── */}
-      <section className="w-full border-t border-border">
+      <Separator />
+      <section className="w-full">
         <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-6 px-6 py-14">
           <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
             Live results from 3 platforms
@@ -179,7 +173,8 @@ export function StepLanding({ onStart }: StepLandingProps) {
       </section>
 
       {/* ── Bottom CTA ── */}
-      <section className="w-full border-t border-border bg-secondary/30">
+      <Separator />
+      <section className="w-full bg-secondary/30">
         <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-4 px-6 py-14">
           <p className="font-serif italic text-lg text-muted-foreground">
             Ready to eat?
@@ -195,7 +190,8 @@ export function StepLanding({ onStart }: StepLandingProps) {
       </section>
 
       {/* ── Footer ── */}
-      <footer className="w-full border-t border-border">
+      <Separator />
+      <footer className="w-full">
         <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-4 px-6 py-8 sm:flex-row sm:justify-between">
           <div className="flex items-center gap-2">
             <Image
@@ -212,9 +208,9 @@ export function StepLanding({ onStart }: StepLandingProps) {
           </div>
           <div className="flex items-center gap-4 text-xs text-muted-foreground">
             <span>Powered by browser-use</span>
-            <span className="text-border">|</span>
+            <Separator orientation="vertical" className="h-3" />
             <span>Privacy</span>
-            <span className="text-border">|</span>
+            <Separator orientation="vertical" className="h-3" />
             <span>Terms</span>
           </div>
         </div>

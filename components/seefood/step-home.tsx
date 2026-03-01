@@ -13,6 +13,10 @@ import {
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Slider } from "@/components/ui/slider"
+import { Card, CardContent } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
+import { Label } from "@/components/ui/label"
+import { Separator } from "@/components/ui/separator"
 import { CategoryChip } from "@/components/seefood/category-chip"
 import { categories } from "@/lib/mock-data"
 import type { Preferences } from "@/components/seefood/step-preferences"
@@ -225,9 +229,8 @@ export function StepHome({
           Quick confirm
         </p>
 
-        {/* ---- Location card ---- */}
-        <div className="rounded-xl border border-border bg-card overflow-hidden">
-          <div className="flex items-center justify-between p-4">
+        <Card className="py-0 shadow-none overflow-hidden">
+          <CardContent className="flex items-center justify-between p-4">
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary">
                 <MapPin className="size-4 text-foreground" />
@@ -244,35 +247,42 @@ export function StepHome({
                 <div className="flex size-5 items-center justify-center rounded-full bg-foreground">
                   <Check className="size-3 text-background" />
                 </div>
-                <button
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="text-xs text-muted-foreground"
                   onClick={() => setEditing("location")}
-                  className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
                 >
                   Change
-                </button>
+                </Button>
               </div>
             )}
             {editing !== "location" && !location && (
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-xs shrink-0 ml-3"
                 onClick={() => setEditing("location")}
-                className="text-xs font-medium text-foreground hover:text-foreground/80 transition-colors shrink-0 ml-3"
               >
                 Set address
-              </button>
+              </Button>
             )}
             {editing === "location" && (
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-xs text-muted-foreground shrink-0 ml-3"
                 onClick={() => setEditing(null)}
-                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors shrink-0 ml-3"
               >
                 Done
-              </button>
+              </Button>
             )}
-          </div>
+          </CardContent>
 
           {editing === "location" && (
-            <div className="px-4 pb-4 border-t border-border animate-in fade-in-0 slide-in-from-top-1 duration-200">
-              <div ref={dropdownRef} className="relative mt-3">
+            <div className="px-4 pb-4 animate-in fade-in-0 slide-in-from-top-1 duration-200">
+              <Separator className="mb-3" />
+              <div ref={dropdownRef} className="relative">
                 <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground z-10" />
                 {loadingPreds && (
                   <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground animate-spin" />
@@ -291,13 +301,14 @@ export function StepHome({
                 {showDropdown && predictions.length > 0 && (
                   <div className="absolute top-full left-0 right-0 z-50 mt-1 rounded-lg border border-border bg-background shadow-lg overflow-hidden">
                     {predictions.map((p) => (
-                      <button
+                      <Button
                         key={p.placeId}
+                        variant="ghost"
+                        className="flex items-center gap-3 w-full px-3 py-2.5 h-auto justify-start rounded-none"
                         onClick={() => handleSelectPrediction(p)}
-                        className="flex items-center gap-3 w-full px-3 py-2.5 text-left transition-colors hover:bg-secondary"
                       >
                         <MapPin className="size-3.5 text-muted-foreground shrink-0" />
-                        <div className="min-w-0">
+                        <div className="min-w-0 text-left">
                           <p className="text-sm font-medium text-foreground truncate">
                             {p.mainText}
                           </p>
@@ -305,15 +316,17 @@ export function StepHome({
                             {p.secondaryText}
                           </p>
                         </div>
-                      </button>
+                      </Button>
                     ))}
                   </div>
                 )}
               </div>
-              <button
-                onClick={handleCurrentLocation}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mt-2.5 gap-2 text-muted-foreground"
                 disabled={geoLoading}
-                className="flex items-center gap-2 mt-2.5 text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                onClick={handleCurrentLocation}
               >
                 {geoLoading ? (
                   <Loader2 className="size-3.5 animate-spin" />
@@ -321,32 +334,32 @@ export function StepHome({
                   <Navigation className="size-3.5" />
                 )}
                 Use current location
-              </button>
+              </Button>
             </div>
           )}
-        </div>
+        </Card>
 
-        {/* ---- Payment card ---- */}
-        <div className="flex items-center justify-between rounded-xl border border-border bg-card p-4">
-          <div className="flex items-center gap-3">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary">
-              <CreditCard className="size-4 text-foreground" />
+        <Card className="py-0 shadow-none">
+          <CardContent className="flex items-center justify-between p-4">
+            <div className="flex items-center gap-3">
+              <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary">
+                <CreditCard className="size-4 text-foreground" />
+              </div>
+              <div>
+                <p className="text-xs text-muted-foreground">Pay with</p>
+                <p className="text-sm font-medium text-foreground">
+                  {savedPayment || "Saved card"}
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-xs text-muted-foreground">Pay with</p>
-              <p className="text-sm font-medium text-foreground">
-                {savedPayment || "Saved card"}
-              </p>
+            <div className="flex size-5 items-center justify-center rounded-full bg-foreground">
+              <Check className="size-3 text-background" />
             </div>
-          </div>
-          <div className="flex size-5 items-center justify-center rounded-full bg-foreground">
-            <Check className="size-3 text-background" />
-          </div>
-        </div>
+          </CardContent>
+        </Card>
 
-        {/* ---- Preferences card ---- */}
-        <div className="rounded-xl border border-border bg-card overflow-hidden">
-          <div className="flex items-center justify-between p-4">
+        <Card className="py-0 shadow-none overflow-hidden">
+          <CardContent className="flex items-center justify-between p-4">
             <div className="flex items-center gap-3 min-w-0">
               <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary">
                 <SlidersHorizontal className="size-4 text-foreground" />
@@ -362,25 +375,28 @@ export function StepHome({
                   <Check className="size-3 text-background" />
                 </div>
               )}
-              <button
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-xs text-muted-foreground"
                 onClick={() =>
                   setEditing(editing === "preferences" ? null : "preferences")
                 }
-                className="text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
               >
                 {editing === "preferences" ? "Done" : "Edit"}
-              </button>
+              </Button>
             </div>
-          </div>
+          </CardContent>
 
           {editing === "preferences" && (
-            <div className="px-4 pb-4 border-t border-border animate-in fade-in-0 slide-in-from-top-1 duration-200">
-              <div className="flex flex-col gap-4 mt-3">
+            <div className="px-4 pb-4 animate-in fade-in-0 slide-in-from-top-1 duration-200">
+              <Separator className="mb-3" />
+              <div className="flex flex-col gap-4">
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-muted-foreground">
+                    <Label className="text-xs text-muted-foreground">
                       Max Price
-                    </span>
+                    </Label>
                     <span className="text-xs font-semibold text-foreground tabular-nums">
                       ${preferences.maxPrice}
                     </span>
@@ -396,9 +412,9 @@ export function StepHome({
 
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-muted-foreground">
+                    <Label className="text-xs text-muted-foreground">
                       Max Delivery
-                    </span>
+                    </Label>
                     <span className="text-xs font-semibold text-foreground tabular-nums">
                       {preferences.maxDelivery} min
                     </span>
@@ -414,9 +430,9 @@ export function StepHome({
 
                 <div className="flex flex-col gap-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-xs font-medium text-muted-foreground">
+                    <Label className="text-xs text-muted-foreground">
                       Min Rating
-                    </span>
+                    </Label>
                     <span className="text-xs font-semibold text-foreground tabular-nums">
                       {preferences.minRating > 0
                         ? `${preferences.minRating}+`
@@ -437,8 +453,12 @@ export function StepHome({
                     const isActive =
                       preferences.dietary[key as keyof Preferences["dietary"]]
                     return (
-                      <button
+                      <Badge
                         key={key}
+                        variant={isActive ? "default" : "outline"}
+                        className={`cursor-pointer px-3 py-1 text-xs ${
+                          isActive ? "" : "hover:bg-secondary"
+                        }`}
                         onClick={() =>
                           prefsUpdate({
                             dietary: {
@@ -447,21 +467,16 @@ export function StepHome({
                             },
                           })
                         }
-                        className={`rounded-full border px-3 py-1 text-xs font-medium transition-all ${
-                          isActive
-                            ? "bg-foreground text-background border-foreground"
-                            : "bg-card text-foreground border-border hover:bg-secondary"
-                        }`}
                       >
                         {label}
-                      </button>
+                      </Badge>
                     )
                   })}
                 </div>
               </div>
             </div>
           )}
-        </div>
+        </Card>
       </div>
 
       {/* Find food */}
