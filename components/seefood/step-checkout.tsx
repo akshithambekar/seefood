@@ -170,8 +170,8 @@ export function StepCheckout({ item, tierIndex, location, onComplete, onError, o
             >
               <div className="flex size-6 shrink-0 items-center justify-center">
                 {isCompleted ? (
-                  <div className="flex size-6 items-center justify-center rounded-full bg-foreground animate-in zoom-in-50 duration-200">
-                    <Check className="size-3.5 text-background" />
+                  <div className="flex size-6 items-center justify-center rounded-full bg-primary animate-in zoom-in-50 duration-200">
+                    <Check className="size-3.5 text-primary-foreground" />
                   </div>
                 ) : isActive && !orderError ? (
                   <Spinner className="size-5 text-foreground" />

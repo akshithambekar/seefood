@@ -15,7 +15,7 @@ export function CategoryChip({ label, selected, onClick }: CategoryChipProps) {
       className={cn(
         "shrink-0 rounded-full border px-4 py-2 text-sm font-medium transition-all",
         selected
-          ? "bg-foreground text-background border-foreground"
+          ? "bg-primary text-primary-foreground border-primary"
           : "bg-card text-foreground border-border hover:bg-secondary"
       )}
     >

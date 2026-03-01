@@ -110,6 +110,20 @@ export function StepLanding({ onStart }: StepLandingProps) {
         </div>
       </section>
 
+      {/* ── Hero image ── */}
+      <section className="w-full">
+        <div className="mx-auto max-w-2xl px-6 py-8">
+          <Image
+            src="/images/hero-hand-menu.png"
+            alt="Browsing food on your phone"
+            width={800}
+            height={500}
+            className="w-full h-auto rounded-2xl"
+            draggable={false}
+          />
+        </div>
+      </section>
+
       {/* ── How it works ── */}
       <section className="w-full border-t border-border bg-secondary/30">
         <div className="mx-auto flex w-full max-w-lg flex-col gap-8 px-6 py-16">
@@ -125,7 +139,7 @@ export function StepLanding({ onStart }: StepLandingProps) {
                 key={step.title}
                 className="flex items-start gap-4 rounded-xl border border-border bg-card p-5"
               >
-                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-foreground text-background">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                   <span className="text-sm font-bold">{i + 1}</span>
                 </div>
                 <div className="flex flex-col gap-1">
@@ -151,11 +165,11 @@ export function StepLanding({ onStart }: StepLandingProps) {
           <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
             Live results from 3 platforms
           </p>
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-8">
             {platforms.map((name) => (
               <span
                 key={name}
-                className="text-lg font-semibold tracking-tight text-foreground/70"
+                className="text-lg font-semibold tracking-tight text-foreground/60"
               >
                 {name}
               </span>
@@ -179,6 +193,32 @@ export function StepLanding({ onStart }: StepLandingProps) {
           </Button>
         </div>
       </section>
+
+      {/* ── Footer ── */}
+      <footer className="w-full border-t border-border">
+        <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-4 px-6 py-8 sm:flex-row sm:justify-between">
+          <div className="flex items-center gap-2">
+            <Image
+              src="/images/logo-hotdog.png"
+              alt=""
+              width={20}
+              height={20}
+              className="opacity-60"
+              draggable={false}
+            />
+            <span className="text-xs text-muted-foreground">
+              &copy; {new Date().getFullYear()} SeeFood
+            </span>
+          </div>
+          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+            <span>Powered by browser-use</span>
+            <span className="text-border">|</span>
+            <span>Privacy</span>
+            <span className="text-border">|</span>
+            <span>Terms</span>
+          </div>
+        </div>
+      </footer>
     </div>
   )
 }

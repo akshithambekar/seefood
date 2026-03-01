@@ -35,8 +35,8 @@ export function StepConfirmation({
     <Dialog open={open}>
       <DialogContent showCloseButton={false} className="max-w-sm mx-auto">
         <DialogHeader className="items-center gap-4 pt-4">
-          <div className="flex size-16 items-center justify-center rounded-full bg-foreground animate-in zoom-in-0 duration-500">
-            <Check className="size-8 text-background" strokeWidth={3} />
+          <div className="flex size-16 items-center justify-center rounded-full bg-primary animate-in zoom-in-0 duration-500">
+            <Check className="size-8 text-primary-foreground" strokeWidth={3} />
           </div>
           <div className="flex flex-col items-center gap-1">
             <DialogTitle className="text-2xl font-bold text-center">

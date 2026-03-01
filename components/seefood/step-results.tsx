@@ -216,8 +216,8 @@ export function StepResults({
               >
                 <div className="size-5 shrink-0">
                   {done ? (
-                    <div className="flex size-5 items-center justify-center rounded-full bg-foreground animate-in zoom-in-50 duration-200">
-                      <Check className="size-3 text-background" />
+                    <div className="flex size-5 items-center justify-center rounded-full bg-primary animate-in zoom-in-50 duration-200">
+                      <Check className="size-3 text-primary-foreground" />
                     </div>
                   ) : (
                     <Spinner className="size-4 text-muted-foreground" />
@@ -411,7 +411,7 @@ export function StepResults({
         {filteredAndScoredItems.map((item, index) => (
           <div key={item.id} className="relative">
             {index === 0 && (
-              <div className="absolute -top-1 -left-1 z-10 rounded-md bg-foreground px-2 py-0.5 text-[10px] font-bold text-background uppercase tracking-wider">
+              <div className="absolute -top-1 -left-1 z-10 rounded-md bg-primary px-2 py-0.5 text-[10px] font-bold text-primary-foreground uppercase tracking-wider">
                 Best match
               </div>
             )}

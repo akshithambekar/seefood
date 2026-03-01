@@ -41,7 +41,7 @@ export function FoodCard({ item, onClick }: FoodCardProps) {
             {item.deliveryTime} min
           </span>
           <span className="flex items-center gap-1">
-            <Star className="size-3 fill-foreground text-foreground" />
+            <Star className="size-3 fill-amber-400 text-amber-400" />
             {item.rating}
           </span>
         </div>

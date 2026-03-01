@@ -276,7 +276,7 @@ export default function Home() {
                 </button>
               </SignInButton>
               <SignUpButton>
-                <button className="text-sm font-medium bg-foreground text-background rounded-full px-4 py-2 hover:opacity-90 transition-opacity">
+                <button className="text-sm font-medium bg-primary text-primary-foreground rounded-full px-4 py-2 hover:opacity-90 transition-opacity">
                   Sign up
                 </button>
               </SignUpButton>
