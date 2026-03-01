@@ -1,0 +1,7 @@
+[build]
+builder = "nixpacks"
+
+[deploy]
+healthcheckPath = "/api/health"
+startCommand = "node .next/standalone/server.js"
+restartPolicyType = "on_failure"

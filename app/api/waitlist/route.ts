@@ -1,21 +1,5 @@
 import { NextResponse } from "next/server"
-import fs from "fs"
-import path from "path"
-
-const WAITLIST_PATH = path.join(process.cwd(), "waitlist.json")
-
-function readWaitlist(): { emails: { email: string; timestamp: string }[] } {
-  try {
-    const raw = fs.readFileSync(WAITLIST_PATH, "utf-8")
-    return JSON.parse(raw)
-  } catch {
-    return { emails: [] }
-  }
-}
-
-function writeWaitlist(data: { emails: { email: string; timestamp: string }[] }) {
-  fs.writeFileSync(WAITLIST_PATH, JSON.stringify(data, null, 2))
-}
+import { prisma } from "@/lib/db"
 
 export async function POST(req: Request) {
   try {
@@ -26,14 +10,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Invalid email" }, { status: 400 })
     }
 
-    const waitlist = readWaitlist()
-
-    if (waitlist.emails.some((e) => e.email === email)) {
-      return NextResponse.json({ ok: true, message: "Already on the list" })
-    }
-
-    waitlist.emails.push({ email, timestamp: new Date().toISOString() })
-    writeWaitlist(waitlist)
+    await prisma.waitlistEmail.upsert({
+      where: { email },
+      update: {},
+      create: { email },
+    })
 
     return NextResponse.json({ ok: true })
   } catch {
@@ -42,6 +23,6 @@ export async function POST(req: Request) {
 }
 
 export async function GET() {
-  const waitlist = readWaitlist()
-  return NextResponse.json({ count: waitlist.emails.length })
+  const count = await prisma.waitlistEmail.count()
+  return NextResponse.json({ count })
 }

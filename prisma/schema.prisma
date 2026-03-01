@@ -57,3 +57,9 @@ model PlatformCredential {
 
   @@unique([clerkId, platform])
 }
+
+model WaitlistEmail {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  createdAt DateTime @default(now())
+}
