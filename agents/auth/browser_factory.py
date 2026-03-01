@@ -20,8 +20,20 @@ Other providers (requires their own API key in .env):
 """
 
 import os
+import sys
 from pathlib import Path
 from browser_use import BrowserProfile, ChatBrowserUse, ChatGroq, ChatGoogle
+
+# Auto-detect: run headless on Linux servers that have no display (Railway/Docker).
+# Can be overridden explicitly via HEADLESS=true or HEADLESS=false env var.
+_headless_env = os.environ.get("HEADLESS", "").lower()
+if _headless_env in ("1", "true", "yes"):
+    _DEFAULT_HEADLESS = True
+elif _headless_env in ("0", "false", "no"):
+    _DEFAULT_HEADLESS = False
+else:
+    # Auto: headless when on Linux without a display server
+    _DEFAULT_HEADLESS = sys.platform.startswith("linux") and not os.environ.get("DISPLAY")
 
 AUTH_STATE_PATH = Path(__file__).parent / "auth_state.json"
 
@@ -73,7 +85,7 @@ def make_browser_profile() -> BrowserProfile:
     kwargs = dict(
         minimum_wait_page_load_time=2,
         wait_between_actions=0.1,
-        headless=False,
+        headless=_DEFAULT_HEADLESS,
     )
     if AUTH_STATE_PATH.exists():
         print(f"[auth] Loading session from {AUTH_STATE_PATH}")

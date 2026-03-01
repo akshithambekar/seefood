@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert"
 import { AgentCardVisual } from "@/components/seefood/agent-card-visual"
+import { AgentStreamPanel, AgentStreamToggle } from "@/components/seefood/agent-stream-panel"
 import { agentCheckoutSteps } from "@/lib/mock-data"
 import type { FoodItem } from "@/lib/mock-data"
 import type { OrderResult } from "@/lib/order-execution/types"
@@ -28,6 +29,8 @@ export function StepCheckout({ item, tierIndex, location, onComplete, onError, o
   const [currentStep, setCurrentStep] = useState(0)
   const [completedSteps, setCompletedSteps] = useState<number[]>([])
   const [orderError, setOrderError] = useState<string | null>(null)
+  const [orderId, setOrderId] = useState<string | null>(null)
+  const [streamOpen, setStreamOpen] = useState(false)
   const hasStartedOrder = useRef(false)
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -62,6 +65,8 @@ export function StepCheckout({ item, tierIndex, location, onComplete, onError, o
           return
         }
 
+        setOrderId(data.orderId)
+        setStreamOpen(true)
         const orderId = data.orderId
         const startedAt = Date.now()
 
@@ -136,8 +141,18 @@ export function StepCheckout({ item, tierIndex, location, onComplete, onError, o
     }
   }, [currentStep, orderError])
 
+  const isOrderActive = !orderError && orderId !== null
+
   return (
     <div className="flex flex-col items-center gap-8 px-1 py-8">
+      {/* Agent stream panel (floating overlay) */}
+      <AgentStreamPanel
+        orderId={orderId}
+        platform={item.platform}
+        open={streamOpen}
+        onClose={() => setStreamOpen(false)}
+      />
+
       <div className="flex flex-col items-center gap-2 text-center">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
           {orderError ? "Order Failed" : "Placing your order"}
@@ -215,6 +230,15 @@ export function StepCheckout({ item, tierIndex, location, onComplete, onError, o
             </Button>
           </AlertDescription>
         </Alert>
+      )}
+
+      {/* Toggle to reopen the stream panel */}
+      {orderId && !streamOpen && (
+        <AgentStreamToggle
+          onClick={() => setStreamOpen(true)}
+          isActive={isOrderActive}
+          platform={item.platform}
+        />
       )}
 
       <div className="flex items-center gap-3">

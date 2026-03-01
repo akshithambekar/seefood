@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { verifyWorkerToken } from "@/lib/worker-auth"
+import { clearOrderLogs } from "@/lib/order-logs"
 
 interface ResultBody {
   success: boolean
@@ -70,5 +71,6 @@ export async function POST(
     })
   }
 
+  clearOrderLogs(id)
   return NextResponse.json({ ok: true })
 }

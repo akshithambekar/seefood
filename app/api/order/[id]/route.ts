@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server"
 import { prisma } from "@/lib/db"
 import { requireUserId } from "@/lib/clerk-server"
+import { getOrderLogs } from "@/lib/order-logs"
 
 export async function GET(
   _request: Request,
@@ -19,6 +20,7 @@ export async function GET(
       id: order.id,
       status: order.status,
       result: order.result ?? undefined,
+      logs: getOrderLogs(order.id),
     })
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Unknown error"

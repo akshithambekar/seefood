@@ -9,7 +9,8 @@ WORKDIR /app
 
 # Install Python deps first (better layer caching)
 COPY agents/requirements.txt agents/requirements.txt
-RUN pip3 install --no-cache-dir -r agents/requirements.txt --break-system-packages
+RUN pip3 install --no-cache-dir -r agents/requirements.txt --break-system-packages && \
+    python3 -m playwright install chromium --with-deps
 
 # IS_WORKER=true skips all Node.js build steps (worker only needs Python)
 ARG IS_WORKER=false

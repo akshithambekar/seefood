@@ -26,13 +26,17 @@ Setup (local)
 """
 
 import asyncio
+import logging
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
+
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 # ---------------------------------------------------------------------------
 # Bootstrap
@@ -219,6 +223,42 @@ async def process_job(client: httpx.AsyncClient, job: dict) -> None:
 
     log_job(f"EXECUTE browser-use agent starting…")
 
+    # ── Log streaming setup ─────────────────────────────────────────────────
+    # Capture browser_use INFO logs and forward them to the frontend every 2s.
+    _log_buf: list[str] = []
+
+    class _StreamHandler(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            try:
+                msg = _ANSI_RE.sub("", record.getMessage()).strip()
+                if len(msg) >= 4:
+                    _log_buf.append(msg)
+            except Exception:
+                pass
+
+    _handler = _StreamHandler(level=logging.INFO)
+    _bu_logger = logging.getLogger("browser_use")
+    _bu_logger.addHandler(_handler)
+
+    async def _flush_logs() -> None:
+        while True:
+            await asyncio.sleep(2)
+            if _log_buf:
+                batch = _log_buf[:]
+                del _log_buf[:]
+                try:
+                    await client.post(
+                        f"{RAILWAY_URL}/api/worker/jobs/{job_id}/log",
+                        headers=HEADERS,
+                        json={"lines": batch},
+                        timeout=5,
+                    )
+                except Exception:
+                    pass  # non-fatal — logs are best-effort
+
+    flush_task = asyncio.create_task(_flush_logs())
+    # ────────────────────────────────────────────────────────────────────────
+
     try:
         profile = make_browser_profile()
         llm     = make_llm()
@@ -240,6 +280,20 @@ async def process_job(client: httpx.AsyncClient, job: dict) -> None:
     except Exception as exc:
         log_error(f"       Agent raised exception: {exc}")
         result = AgentOrderResult(success=False, error=str(exc))
+    finally:
+        # Stop background flusher and do a final log flush
+        flush_task.cancel()
+        _bu_logger.removeHandler(_handler)
+        if _log_buf:
+            try:
+                await client.post(
+                    f"{RAILWAY_URL}/api/worker/jobs/{job_id}/log",
+                    headers=HEADERS,
+                    json={"lines": _log_buf[:]},
+                    timeout=5,
+                )
+            except Exception:
+                pass
 
     # Post result
     payload = result.model_dump()

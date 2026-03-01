@@ -203,11 +203,12 @@ export async function POST(request: Request) {
           "--max-results", String(body.maxResults ?? 3),
         ]
 
-        const env = {
-          ...process.env,
-          BROWSER_USE_API_KEY: process.env.BROWSER_USE_API_KEY ?? "",
-          BROWSER_USE_MODEL: process.env.BROWSER_USE_MODEL ?? "bu-1-0",
-        }
+        // Spread Railway env vars; only include BROWSER_USE_API_KEY if it is
+        // actually set so Python's load_dotenv() can fall back to agents/.env
+        // when the key is not wired as a Railway env var.
+        const env: NodeJS.ProcessEnv = { ...process.env }
+        if (!env.BROWSER_USE_API_KEY) delete env.BROWSER_USE_API_KEY
+        env.BROWSER_USE_MODEL = env.BROWSER_USE_MODEL ?? "bu-1-0"
 
         const proc = spawn("python3", args, {
           cwd: path.join(process.cwd(), "agents"),
