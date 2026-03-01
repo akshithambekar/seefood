@@ -1,5 +1,5 @@
 """
-Run restaurant agents in sequence (or selectively) and output merged JSON.
+Run restaurant agents in parallel (or selectively) and output merged JSON.
 
 Usage:
     python run_all_agents.py --location "Chicago, IL" --cuisine "sushi"
@@ -37,18 +37,28 @@ async def main(location: str, cuisine: str, platforms: list[str], max_results: i
 
     for name in platforms:
         print(f"\n{'='*50}")
-        print(f"  Running {name.upper()} agent...")
+        print(f"  Queued {name.upper()} agent...")
         print(f"{'='*50}")
-        try:
-            fn = AGENTS[name]
-            per_platform[name] = await fn(
-                location=location,
-                cuisine=cuisine,
-                max_results=max_results,
-            )
-            print(f"[{name}] Done — {len(per_platform[name].restaurants)} restaurants found.")
-        except Exception as exc:
-            print(f"[{name}] Error: {exc}")
+
+    async def _run_single(name: str):
+        fn = AGENTS[name]
+        result = await fn(
+            location=location,
+            cuisine=cuisine,
+            max_results=max_results,
+        )
+        return name, result
+
+    tasks = {name: asyncio.create_task(_run_single(name)) for name in platforms}
+    results = await asyncio.gather(*tasks.values(), return_exceptions=True)
+
+    for name, result in zip(tasks.keys(), results):
+        if isinstance(result, Exception):
+            print(f"[{name}] Error: {result}")
+            continue
+        _, platform_result = result
+        per_platform[name] = platform_result
+        print(f"[{name}] Done — {len(platform_result.restaurants)} restaurants found.")
 
     output = {
         "location": location,

@@ -40,3 +40,16 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 .superset
+
+# python cache
+__pycache__/
+*.json.bak
+*.json.bak.*
+*.json.bak.*.*
+*.json.bak.*.*.*
+*.json.bak.*.*.*.*
+*.json.bak.*.*.*.*.*
+*.json.bak.*.*.*.*.*.*
+*.json.bak.*.*.*.*.*.*.*
+*.json.bak.*.*.*.*.*.*.*.*
+*.json.bak.*.*.*.*.*.*.*.*.*
